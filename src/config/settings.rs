@@ -869,10 +869,41 @@ impl ShortcutCommand {
         }
     }
 
-    /// Get the default key binding for this command
+    /// Get the default key binding for this command on the running platform.
     pub fn default_binding(&self) -> KeyBinding {
+        self.default_binding_for(cfg!(target_os = "macos"))
+    }
+
+    /// The default binding on macOS (`macos == true`) or elsewhere.
+    ///
+    /// The portable set was written for Windows, and on a Mac several of its
+    /// chords collide with the system or with habits every Mac user has:
+    /// Cmd+H is Hide and Cmd+Q is Quit (both claimed by the app menu before
+    /// the editor sees them), Option+Space types a non-breaking space, F11 is
+    /// Show Desktop, and Find Next is Cmd+G rather than F3. Those commands
+    /// take the Mac convention here; everything else is shared.
+    pub fn default_binding_for(&self, macos: bool) -> KeyBinding {
         use KeyCode::*;
         use KeyModifiers as M;
+        if macos {
+            let cmd_alt_shift = KeyModifiers { ctrl: true, shift: true, alt: true, raw_ctrl: false };
+            let mac = match self {
+                ShortcutCommand::Redo => Some(KeyBinding::new(M::ctrl_shift(), Z)),
+                ShortcutCommand::FindReplace => Some(KeyBinding::new(M::ctrl_alt(), F)),
+                ShortcutCommand::FindNext => Some(KeyBinding::new(M::ctrl(), G)),
+                ShortcutCommand::FindPrev => Some(KeyBinding::new(M::ctrl_shift(), G)),
+                ShortcutCommand::SelectNextOccurrence => Some(KeyBinding::new(M::ctrl_alt(), G)),
+                ShortcutCommand::GoToLine => Some(KeyBinding::new(M::ctrl(), L)),
+                ShortcutCommand::FormatBlockquote => Some(KeyBinding::new(M::ctrl_alt(), Q)),
+                ShortcutCommand::CommandPalette => Some(KeyBinding::new(M::ctrl_shift(), P)),
+                ShortcutCommand::ExportPdf => Some(KeyBinding::new(cmd_alt_shift, P)),
+                ShortcutCommand::ToggleZenMode => Some(KeyBinding::new(M::ctrl_shift(), J)),
+                _ => None,
+            };
+            if let Some(binding) = mac {
+                return binding;
+            }
+        }
         match self {
             // File operations
             ShortcutCommand::Save => KeyBinding::new(M::ctrl(), S),
@@ -4593,9 +4624,42 @@ mod tests {
         assert!(binding.modifiers.shift);
         assert_eq!(binding.key, KeyCode::S);
 
-        let binding = ShortcutCommand::ToggleZenMode.default_binding();
+        let binding = ShortcutCommand::ToggleZenMode.default_binding_for(false);
         assert!(!binding.modifiers.ctrl);
         assert_eq!(binding.key, KeyCode::F11);
+    }
+
+    /// On each platform, no two commands share a default chord that a user
+    /// can actually press (bindings without modifiers are palette-only), and
+    /// the Mac set leaves alone the chords the app menu and the system claim
+    /// before the editor ever sees them.
+    #[test]
+    fn default_bindings_are_unique_and_avoid_macos_reserved_chords() {
+        use KeyModifiers as M;
+        for macos in [false, true] {
+            let mut seen: Vec<(KeyBinding, ShortcutCommand)> = Vec::new();
+            for &cmd in ShortcutCommand::all() {
+                let b = cmd.default_binding_for(macos);
+                if !b.has_modifiers() {
+                    continue;
+                }
+                if let Some((_, prev)) = seen.iter().find(|(s, _)| *s == b) {
+                    panic!("macos={macos}: {prev:?} and {cmd:?} both default to {}", b.display_string());
+                }
+                seen.push((b, cmd));
+            }
+        }
+        let reserved = [
+            KeyBinding::new(M::ctrl(), KeyCode::H),       // Hide
+            KeyBinding::new(M::ctrl_alt(), KeyCode::H),   // Hide Others
+            KeyBinding::new(M::ctrl(), KeyCode::Q),       // Quit
+            KeyBinding::new(M::alt(), KeyCode::Space),    // types a non-breaking space
+            KeyBinding::new(M::none(), KeyCode::F11),     // Show Desktop
+        ];
+        for &cmd in ShortcutCommand::all() {
+            let b = cmd.default_binding_for(true);
+            assert!(!reserved.contains(&b), "{cmd:?} defaults to {} on macOS, which the system claims", b.display_string());
+        }
     }
 
     #[test]

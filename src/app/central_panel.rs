@@ -300,15 +300,29 @@ impl FerriteApp {
                 let min_text_width = 60.0;
                 const MAX_TAB_WIDTH: f32 = 220.0;
 
+                // Weight, not a coloured block, is what marks the active tab
+                // now that its fill matches the page. `.strong()` does nothing
+                // to weight in egui; bold means naming the bold family. The
+                // layout pass and the paint pass both take the font from here:
+                // measuring in regular and drawing in bold cut the active
+                // tab's name short ("notes.…" for notes.md).
+                let title_font = |selected: bool| {
+                    if selected {
+                        crate::fonts::chrome_bold_font(egui::FontId::default().size)
+                    } else {
+                        egui::FontId::default()
+                    }
+                };
+
                 // Pre-calculate tab widths using actual text measurement
                 // This ensures consistent sizing between layout and render passes
                 let text_widths: Vec<f32> = tab_titles
                     .iter()
-                    .map(|(_, title, _, _)| {
+                    .map(|(_, title, selected, _)| {
                         let text_galley = ui.fonts_mut(|f| {
                             f.layout_no_wrap(
                                 title.clone(),
-                                egui::FontId::default(),
+                                title_font(*selected),
                                 egui::Color32::WHITE // color doesn't affect measurement
                             )
                         });
@@ -491,19 +505,10 @@ impl FerriteApp {
                         tab_rect.min + egui::vec2(8.0, 4.0),
                         egui::vec2(title_available_width, tab_height - 8.0)
                     );
-                    // Weight, not a coloured block, is what marks the active
-                    // tab now that its fill matches the page. `.strong()` does
-                    // nothing to weight in egui — bold means naming the bold
-                    // family, which is what `chrome_bold_font` is for.
                     let title_color = if *selected { text_color } else { idle_text_color };
-                    let title_font = if *selected {
-                        crate::fonts::chrome_bold_font(egui::FontId::default().size)
-                    } else {
-                        egui::FontId::default()
-                    };
                     let mut job = egui::text::LayoutJob::simple_singleline(
                         title.clone(),
-                        title_font,
+                        title_font(*selected),
                         title_color
                     );
                     job.wrap.max_width = title_available_width;
@@ -3514,7 +3519,7 @@ impl FerriteApp {
             }
             // Other
             ShortcutCommand::CommandPalette => {} // Already open
-            ShortcutCommand::OpenSettings => self.state.toggle_settings(),
+            ShortcutCommand::OpenSettings => self.state.open_settings_tab(),
             ShortcutCommand::OpenAbout => self.state.toggle_about(),
             ShortcutCommand::ExportHtml => self.handle_open_html_export_dialog(),
             ShortcutCommand::ExportPdf => self.handle_open_pdf_export_dialog(),

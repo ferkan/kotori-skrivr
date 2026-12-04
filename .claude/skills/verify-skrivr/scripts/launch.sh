@@ -13,7 +13,7 @@ mkdir -p "$R/data" "$R/work" "$R/evidence"
 ARGS=()
 for p in "$@"; do case "$p" in /*) ARGS+=("$p");; *) ARGS+=("$R/work/$p");; esac; done
 cd "$REPO"   # fonts resolve from assets/ relative to cwd
-FERRITE_DATA_DIR="$R/data" nohup "$BIN" --log-level info ${ARGS[@]+"${ARGS[@]}"} > "$R/app.log" 2>&1 &
+FERRITE_DATA_DIR="$R/data" nohup "$BIN" --log-level "${SKRIVR_LOG_LEVEL:-info}" ${ARGS[@]+"${ARGS[@]}"} > "$R/app.log" 2>&1 &
 PID=$!; echo "$PID" > "$R/app.pid"
 for _ in $(seq 1 60); do
   kill -0 "$PID" 2>/dev/null || { echo "error: app exited during startup; tail of log:" >&2; tail -20 "$R/app.log" >&2; exit 1; }

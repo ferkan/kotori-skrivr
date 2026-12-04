@@ -2375,7 +2375,7 @@ impl FerriteApp {
             }
             RibbonAction::OpenSettings => {
                 debug!("Ribbon: Open settings");
-                self.state.toggle_settings();
+                self.state.open_settings_tab();
             }
 
             // Zen Mode

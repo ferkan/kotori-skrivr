@@ -252,7 +252,7 @@ impl FerriteApp {
                 self.handle_cycle_theme(ctx);
             }
             KeyboardAction::OpenSettings => {
-                self.state.toggle_settings();
+                self.state.open_settings_tab();
             }
             KeyboardAction::OpenAbout => {
                 self.state.toggle_about();

@@ -3202,8 +3202,6 @@ pub struct PendingCodeRun {
 /// UI-related state flags.
 #[derive(Debug, Clone, Default)]
 pub struct UiState {
-    /// Whether the settings panel is open
-    pub show_settings: bool,
     /// Whether the file browser/open dialog is active
     pub show_file_dialog: bool,
     /// Whether the "save as" dialog is active
@@ -5662,11 +5660,6 @@ impl AppState {
         self.ui.status_message = None;
     }
 
-    /// Toggle the settings panel.
-    pub fn toggle_settings(&mut self) {
-        self.ui.show_settings = !self.ui.show_settings;
-    }
-
     /// Toggle the find/replace panel.
     pub fn toggle_find_replace(&mut self) {
         self.ui.show_find_replace = !self.ui.show_find_replace;
@@ -7280,7 +7273,6 @@ mod tests {
     #[test]
     fn test_ui_state_default() {
         let ui = UiState::default();
-        assert!(!ui.show_settings);
         assert!(!ui.show_file_dialog);
         assert!(!ui.show_confirm_dialog);
         assert!(!ui.show_code_execution_consent_dialog);
@@ -7305,15 +7297,21 @@ mod tests {
     }
 
     #[test]
-    fn test_appstate_toggle_settings() {
+    fn test_appstate_open_settings_tab_toggles() {
         let mut state = AppState::with_settings(Settings::default());
-        assert!(!state.ui.show_settings);
+        let is_settings = |s: &AppState| {
+            s.tabs.get(s.active_tab_index).is_some_and(|t| {
+                matches!(t.kind, TabKind::Special(SpecialTabKind::Settings))
+            })
+        };
+        assert!(!is_settings(&state));
 
-        state.toggle_settings();
-        assert!(state.ui.show_settings);
+        // The Cmd+, shortcut, the ribbon and the command palette all land here.
+        state.open_settings_tab();
+        assert!(is_settings(&state));
 
-        state.toggle_settings();
-        assert!(!state.ui.show_settings);
+        state.open_settings_tab();
+        assert!(!is_settings(&state));
     }
 
     #[test]
