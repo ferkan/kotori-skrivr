@@ -2747,21 +2747,24 @@ impl Tab {
     ///
     /// If this actually changes the mode, hands the last known reading position to
     /// the incoming view via `pending_scroll_anchor` so it can restore scroll
-    /// position instead of starting at the top.
+    /// position instead of starting at the top, and asks the incoming view's
+    /// editor to take keyboard focus (`needs_focus`): the outgoing editor's
+    /// widget is no longer drawn, so egui drops its focus, and without this the
+    /// user's next keystroke goes nowhere.
     pub fn set_view_mode(&mut self, mode: ViewMode) {
         if mode != self.view_mode {
             self.pending_scroll_anchor = Some(self.last_scroll_anchor);
+            self.needs_focus = true;
         }
         self.view_mode = mode;
     }
 
-    /// Toggle the view mode: Raw → Split → Rendered → Raw
+    /// Toggle the view mode: Raw → Split → Rendered → Live → Raw (see `ViewMode::toggle`)
     ///
     /// Toggling always changes the mode, so this always hands off the last known
-    /// reading position (see `set_view_mode`).
+    /// reading position and keyboard focus (see `set_view_mode`).
     pub fn toggle_view_mode(&mut self) -> ViewMode {
-        self.pending_scroll_anchor = Some(self.last_scroll_anchor);
-        self.view_mode = self.view_mode.toggle();
+        self.set_view_mode(self.view_mode.toggle());
         self.view_mode
     }
 

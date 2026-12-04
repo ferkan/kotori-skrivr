@@ -36,476 +36,497 @@ impl FerriteApp {
                     accent::lerp_color(ferrite_accent, egui::Color32::BLACK, 0.38)
                 };
 
-                // Left side: File path (clickable for recent files popup)
-                let path_display = if let Some(tab) = self.state.active_tab() {
-                    tab.path
-                        .as_ref()
-                        .map(|p| p.display().to_string())
-                        .unwrap_or_else(|| t!("status.untitled").to_string())
-                } else {
-                    t!("status.no_file").to_string()
-                };
+                // The right cluster (counts, encoding, branch, help) is laid out
+                // right-to-left from the window edge, independently of what the
+                // left cluster already used. Confine the left cluster to the room
+                // the right one left last frame, and truncate its text, so a long
+                // path or toast elides instead of drawing over the counts. Same
+                // technique as `egui::Sides`, which can't be used directly because
+                // both clusters borrow `self` mutably.
+                let right_width_id = ui.id().with("status_bar_right_width");
+                let right_width: f32 = ui.data(|d| d.get_temp(right_width_id)).unwrap_or(0.0);
+                let row = ui.available_rect_before_wrap();
+                let left_max_x = (row.max.x - right_width - ui.spacing().item_spacing.x).max(row.min.x);
+                let left_rect = egui::Rect::from_min_max(row.min, egui::pos2(left_max_x, row.max.y));
+                ui.scope_builder(
+                    egui::UiBuilder::new()
+                        .max_rect(left_rect)
+                        .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                    |ui| {
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
 
-                // Make the file path a clickable button that opens the recent items popup
-                let has_recent_files = !self.state.settings.recent_files.is_empty();
-                let has_recent_folders = !self.state.settings.recent_workspaces.is_empty();
-                let has_recent_items = has_recent_files || has_recent_folders;
-                let popup_id = ui.make_persistent_id("recent_items_popup");
-
-                let button_response = ui.add(egui::Button::new(&path_display).frame(false).sense(
-                    if has_recent_items {
-                        egui::Sense::click()
+                    // Left side: File path (clickable for recent files popup)
+                    let path_display = if let Some(tab) = self.state.active_tab() {
+                        tab.path
+                            .as_ref()
+                            .map(|p| p.display().to_string())
+                            .unwrap_or_else(|| t!("status.untitled").to_string())
                     } else {
-                        egui::Sense::hover()
-                    },
-                ));
+                        t!("status.no_file").to_string()
+                    };
 
-                if has_recent_items {
-                    button_response
-                        .clone()
-                        .on_hover_text(t!("tooltip.recent_items").to_string());
-                }
+                    // Make the file path a clickable button that opens the recent items popup
+                    let has_recent_files = !self.state.settings.recent_files.is_empty();
+                    let has_recent_folders = !self.state.settings.recent_workspaces.is_empty();
+                    let has_recent_items = has_recent_files || has_recent_folders;
+                    let popup_id = ui.make_persistent_id("recent_items_popup");
 
-                // Toggle popup on click (Popup::open_bool keeps it alive each frame while open).
-                if button_response.clicked() && has_recent_items {
-                    self.state.ui.show_recent_files_popup = !self.state.ui.show_recent_files_popup;
-                }
+                    let button_response = ui.add(egui::Button::new(&path_display).frame(false).sense(
+                        if has_recent_items {
+                            egui::Sense::click()
+                        } else {
+                            egui::Sense::hover()
+                        },
+                    ));
 
-                // Show recent items popup (files and folders)
-                if self.state.ui.show_recent_files_popup && has_recent_items {
-                    // Collect recent items before creating the popup to avoid borrow issues
-                    let recent_files: Vec<_> = self
-                        .state
-                        .settings
-                        .recent_files
-                        .iter()
-                        .take(10)
-                        .cloned()
-                        .collect();
-                    let recent_folders: Vec<_> = self
-                        .state
-                        .settings
-                        .recent_workspaces
-                        .iter()
-                        .take(5)
-                        .cloned()
-                        .collect();
+                    if has_recent_items {
+                        button_response
+                            .clone()
+                            .on_hover_text(t!("tooltip.recent_items").to_string());
+                    }
 
-                    // Position popup above the button so it doesn't cover the filename
-                    // Calculate position: start from left edge, place above with some margin
-                    let popup_pos = egui::pos2(
-                        button_response.rect.left(),
-                        button_response.rect.top() - 8.0, // Small gap above button
-                    );
-                    // egui 0.34: Popup API replaces Area + manual click-outside (CloseOnClickOutside).
-                    let popup_response = egui::Popup::new(
-                        popup_id,
-                        ctx.clone(),
-                        egui::PopupAnchor::Position(popup_pos),
-                        button_response.layer_id,
-                    )
-                    .open_bool(&mut self.state.ui.show_recent_files_popup)
-                    .align(egui::emath::RectAlign::BOTTOM_START)
-                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-                    .show(|ui| {
-                        egui::Frame::popup(ui.style())
-                            .show(ui, |ui| {
-                                // Use two-column layout if we have both files and folders
-                                let show_both_columns =
-                                    !recent_files.is_empty() && !recent_folders.is_empty();
+                    // Toggle popup on click (Popup::open_bool keeps it alive each frame while open).
+                    if button_response.clicked() && has_recent_items {
+                        self.state.ui.show_recent_files_popup = !self.state.ui.show_recent_files_popup;
+                    }
 
-                                // Action to perform after popup closes
-                                // (PathBuf, is_file, with_focus)
-                                let mut action: Option<(std::path::PathBuf, bool, bool)> = None;
+                    // Show recent items popup (files and folders)
+                    if self.state.ui.show_recent_files_popup && has_recent_items {
+                        // Collect recent items before creating the popup to avoid borrow issues
+                        let recent_files: Vec<_> = self
+                            .state
+                            .settings
+                            .recent_files
+                            .iter()
+                            .take(10)
+                            .cloned()
+                            .collect();
+                        let recent_folders: Vec<_> = self
+                            .state
+                            .settings
+                            .recent_workspaces
+                            .iter()
+                            .take(5)
+                            .cloned()
+                            .collect();
 
-                                // Theme-aware colors
-                                let name_color = if is_dark {
-                                    egui::Color32::from_rgb(220, 220, 220)
-                                } else {
-                                    egui::Color32::from_rgb(30, 30, 30)
-                                };
-                                let secondary_color = if is_dark {
-                                    egui::Color32::from_rgb(160, 160, 160)
-                                } else {
-                                    egui::Color32::from_rgb(80, 80, 80)
-                                };
-                                let folder_icon_color = if is_dark {
-                                    egui::Color32::from_rgb(255, 200, 100) // Yellow/gold for folders
-                                } else {
-                                    egui::Color32::from_rgb(180, 140, 50)
-                                };
+                        // Position popup above the button so it doesn't cover the filename
+                        // Calculate position: start from left edge, place above with some margin
+                        let popup_pos = egui::pos2(
+                            button_response.rect.left(),
+                            button_response.rect.top() - 8.0, // Small gap above button
+                        );
+                        // egui 0.34: Popup API replaces Area + manual click-outside (CloseOnClickOutside).
+                        let popup_response = egui::Popup::new(
+                            popup_id,
+                            ctx.clone(),
+                            egui::PopupAnchor::Position(popup_pos),
+                            button_response.layer_id,
+                        )
+                        .open_bool(&mut self.state.ui.show_recent_files_popup)
+                        .align(egui::emath::RectAlign::BOTTOM_START)
+                        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                        .show(|ui| {
+                            egui::Frame::popup(ui.style())
+                                .show(ui, |ui| {
+                                    // Use two-column layout if we have both files and folders
+                                    let show_both_columns =
+                                        !recent_files.is_empty() && !recent_folders.is_empty();
 
-                                if show_both_columns {
-                                    // Stacked vertical layout: Files section, then Folders section
-                                    ui.set_min_width(300.0);
+                                    // Action to perform after popup closes
+                                    // (PathBuf, is_file, with_focus)
+                                    let mut action: Option<(std::path::PathBuf, bool, bool)> = None;
 
-                                    // Recent Files section
-                                    ui.label(
-                                        egui::RichText::new(t!("menu.file.recent").to_string())
-                                            .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)),
-                                    );
-                                    ui.separator();
+                                    // Theme-aware colors
+                                    let name_color = if is_dark {
+                                        egui::Color32::from_rgb(220, 220, 220)
+                                    } else {
+                                        egui::Color32::from_rgb(30, 30, 30)
+                                    };
+                                    let secondary_color = if is_dark {
+                                        egui::Color32::from_rgb(160, 160, 160)
+                                    } else {
+                                        egui::Color32::from_rgb(80, 80, 80)
+                                    };
+                                    let folder_icon_color = if is_dark {
+                                        egui::Color32::from_rgb(255, 200, 100) // Yellow/gold for folders
+                                    } else {
+                                        egui::Color32::from_rgb(180, 140, 50)
+                                    };
 
-                                    for path in &recent_files {
-                                        let file_name = path
-                                            .file_name()
-                                            .and_then(|n| n.to_str())
-                                            .unwrap_or("Unknown");
-                                        let parent_dir =
-                                            path.parent().and_then(|p| p.to_str()).unwrap_or("");
+                                    if show_both_columns {
+                                        // Stacked vertical layout: Files section, then Folders section
+                                        ui.set_min_width(300.0);
 
-                                        let item_response = ui.add(
-                                            egui::Button::new(
-                                                egui::RichText::new(file_name)
-                                                    .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY))
-                                                    .color(name_color),
-                                            )
-                                            .frame(false)
-                                            .min_size(egui::vec2(280.0, 0.0)),
-                                        );
-                                        item_response.clone().on_hover_text(
-                                            t!(
-                                                "status.file_tooltip",
-                                                path = path.display().to_string()
-                                            )
-                                            .to_string(),
-                                        );
-
-                                        if !parent_dir.is_empty() {
-                                            ui.label(
-                                                egui::RichText::new(parent_dir)
-                                                    .small()
-                                                    .color(secondary_color),
-                                            );
-                                        }
-                                        ui.add_space(2.0);
-
-                                        if item_response.clicked() {
-                                            let shift_held = ui.input(|i| i.modifiers.shift);
-                                            action = Some((path.clone(), true, !shift_held));
-                                        }
-                                    }
-
-                                    // Separator between sections
-                                    ui.add_space(8.0);
-
-                                    // Recent Folders section
-                                    ui.horizontal(|ui| {
-                                        ui.label(phosphor_rich_text(FOLDER, 12.0).font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)));
+                                        // Recent Files section
                                         ui.label(
-                                            egui::RichText::new(
-                                                t!("workspace.recent_folders").to_string(),
-                                            )
-                                            .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)),
+                                            egui::RichText::new(t!("menu.file.recent").to_string())
+                                                .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)),
                                         );
-                                    });
-                                    ui.separator();
+                                        ui.separator();
 
-                                    for path in &recent_folders {
-                                        let folder_name = path
-                                            .file_name()
-                                            .and_then(|n| n.to_str())
-                                            .unwrap_or("Unknown");
-                                        let parent_dir =
-                                            path.parent().and_then(|p| p.to_str()).unwrap_or("");
+                                        for path in &recent_files {
+                                            let file_name = path
+                                                .file_name()
+                                                .and_then(|n| n.to_str())
+                                                .unwrap_or("Unknown");
+                                            let parent_dir =
+                                                path.parent().and_then(|p| p.to_str()).unwrap_or("");
 
-                                        let item_response = ui
-                                            .horizontal(|ui| {
-                                                ui.label(
-                                                    phosphor_rich_text(FOLDER, 12.0)
-                                                        .color(folder_icon_color),
-                                                );
-                                                ui.add(
-                                                    egui::Button::new(
-                                                        egui::RichText::new(folder_name)
-                                                            .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY))
-                                                            .color(folder_icon_color),
-                                                    )
-                                                    .frame(false)
-                                                    .min_size(egui::vec2(250.0, 0.0)),
+                                            let item_response = ui.add(
+                                                egui::Button::new(
+                                                    egui::RichText::new(file_name)
+                                                        .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY))
+                                                        .color(name_color),
                                                 )
-                                            })
-                                            .inner;
-                                        item_response.clone().on_hover_text(
-                                            t!(
-                                                "status.folder_tooltip",
-                                                path = path.display().to_string()
-                                            )
-                                            .to_string(),
-                                        );
-
-                                        if !parent_dir.is_empty() {
-                                            ui.label(
-                                                egui::RichText::new(parent_dir)
-                                                    .small()
-                                                    .color(secondary_color),
+                                                .frame(false)
+                                                .min_size(egui::vec2(280.0, 0.0)),
                                             );
-                                        }
-                                        ui.add_space(2.0);
-
-                                        if item_response.clicked() {
-                                            action = Some((path.clone(), false, true));
-                                        }
-                                    }
-                                } else if !recent_files.is_empty() {
-                                    // Only files
-                                    ui.set_min_width(300.0);
-                                    ui.horizontal(|ui| {
-                                        ui.label(phosphor_rich_text(FILE_TEXT, 12.0).font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)));
-                                        ui.label(
-                                            egui::RichText::new(
-                                                t!("status.recent_files_heading").to_string(),
-                                            )
-                                            .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)),
-                                        );
-                                    });
-                                    ui.separator();
-
-                                    for path in &recent_files {
-                                        let file_name = path
-                                            .file_name()
-                                            .and_then(|n| n.to_str())
-                                            .unwrap_or("Unknown");
-                                        let parent_dir =
-                                            path.parent().and_then(|p| p.to_str()).unwrap_or("");
-
-                                        let item_response = ui.add(
-                                            egui::Button::new(
-                                                egui::RichText::new(file_name)
-                                                    .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY))
-                                                    .color(name_color),
-                                            )
-                                            .frame(false)
-                                            .min_size(egui::vec2(ui.available_width(), 0.0)),
-                                        );
-                                        item_response.clone().on_hover_text(
-                                            t!(
-                                                "status.file_tooltip",
-                                                path = path.display().to_string()
-                                            )
-                                            .to_string(),
-                                        );
-
-                                        if !parent_dir.is_empty() {
-                                            ui.label(
-                                                egui::RichText::new(parent_dir)
-                                                    .small()
-                                                    .color(secondary_color),
-                                            );
-                                        }
-                                        ui.add_space(4.0);
-
-                                        if item_response.clicked() {
-                                            let shift_held = ui.input(|i| i.modifiers.shift);
-                                            action = Some((path.clone(), true, !shift_held));
-                                        }
-                                    }
-                                } else {
-                                    // Only folders
-                                    ui.set_min_width(300.0);
-                                    ui.horizontal(|ui| {
-                                        ui.label(phosphor_rich_text(FOLDER, 12.0).font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)));
-                                        ui.label(
-                                            egui::RichText::new(
-                                                t!("status.recent_folders_heading").to_string(),
-                                            )
-                                            .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)),
-                                        );
-                                    });
-                                    ui.separator();
-
-                                    for path in &recent_folders {
-                                        let folder_name = path
-                                            .file_name()
-                                            .and_then(|n| n.to_str())
-                                            .unwrap_or("Unknown");
-                                        let parent_dir =
-                                            path.parent().and_then(|p| p.to_str()).unwrap_or("");
-
-                                        let item_response = ui
-                                            .horizontal(|ui| {
-                                                ui.label(
-                                                    phosphor_rich_text(FOLDER, 12.0)
-                                                        .color(folder_icon_color),
-                                                );
-                                                ui.add(
-                                                    egui::Button::new(
-                                                        egui::RichText::new(folder_name)
-                                                            .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY))
-                                                            .color(folder_icon_color),
-                                                    )
-                                                    .frame(false)
-                                                    .min_size(egui::vec2(250.0, 0.0)),
-                                                )
-                                            })
-                                            .inner;
-                                        item_response.clone().on_hover_text(
-                                            t!(
-                                                "status.folder_tooltip",
-                                                path = path.display().to_string()
-                                            )
-                                            .to_string(),
-                                        );
-
-                                        if !parent_dir.is_empty() {
-                                            ui.label(
-                                                egui::RichText::new(parent_dir)
-                                                    .small()
-                                                    .color(secondary_color),
-                                            );
-                                        }
-                                        ui.add_space(4.0);
-
-                                        if item_response.clicked() {
-                                            action = Some((path.clone(), false, true));
-                                        }
-                                    }
-                                }
-
-                                action
-                            })
-                            .inner
-                    });
-
-                    // Handle action after UI is done
-                    if let Some(popup_inner) = popup_response {
-                        if let Some((path, is_file, focus)) = popup_inner.inner {
-                            if is_file {
-                                // Only close popup on normal click (focus=true)
-                                // Keep open on shift+click to allow opening multiple files
-                                if focus {
-                                    self.state.ui.show_recent_files_popup = false;
-                                }
-                                let time = self.get_app_time();
-                                match self.open_file_smart(path.clone(), focus, Some(time)) {
-                                    Ok(_) => {
-                                        self.pending_cjk_check = true;
-                                        if focus {
-                                            debug!(
-                                                "Opened recent file with focus: {}",
-                                                path.display()
-                                            );
-                                        } else {
-                                            let time = self.get_app_time();
-                                            self.state.show_toast(
+                                            item_response.clone().on_hover_text(
                                                 t!(
-                                                    "notification.opened_background",
-                                                    name = path
-                                                        .file_name()
-                                                        .and_then(|n| n.to_str())
-                                                        .unwrap_or("file")
+                                                    "status.file_tooltip",
+                                                    path = path.display().to_string()
                                                 )
                                                 .to_string(),
-                                                time,
-                                                2.0,
+                                            );
+
+                                            if !parent_dir.is_empty() {
+                                                ui.label(
+                                                    egui::RichText::new(parent_dir)
+                                                        .small()
+                                                        .color(secondary_color),
+                                                );
+                                            }
+                                            ui.add_space(2.0);
+
+                                            if item_response.clicked() {
+                                                let shift_held = ui.input(|i| i.modifiers.shift);
+                                                action = Some((path.clone(), true, !shift_held));
+                                            }
+                                        }
+
+                                        // Separator between sections
+                                        ui.add_space(8.0);
+
+                                        // Recent Folders section
+                                        ui.horizontal(|ui| {
+                                            ui.label(phosphor_rich_text(FOLDER, 12.0).font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)));
+                                            ui.label(
+                                                egui::RichText::new(
+                                                    t!("workspace.recent_folders").to_string(),
+                                                )
+                                                .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)),
+                                            );
+                                        });
+                                        ui.separator();
+
+                                        for path in &recent_folders {
+                                            let folder_name = path
+                                                .file_name()
+                                                .and_then(|n| n.to_str())
+                                                .unwrap_or("Unknown");
+                                            let parent_dir =
+                                                path.parent().and_then(|p| p.to_str()).unwrap_or("");
+
+                                            let item_response = ui
+                                                .horizontal(|ui| {
+                                                    ui.label(
+                                                        phosphor_rich_text(FOLDER, 12.0)
+                                                            .color(folder_icon_color),
+                                                    );
+                                                    ui.add(
+                                                        egui::Button::new(
+                                                            egui::RichText::new(folder_name)
+                                                                .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY))
+                                                                .color(folder_icon_color),
+                                                        )
+                                                        .frame(false)
+                                                        .min_size(egui::vec2(250.0, 0.0)),
+                                                    )
+                                                })
+                                                .inner;
+                                            item_response.clone().on_hover_text(
+                                                t!(
+                                                    "status.folder_tooltip",
+                                                    path = path.display().to_string()
+                                                )
+                                                .to_string(),
+                                            );
+
+                                            if !parent_dir.is_empty() {
+                                                ui.label(
+                                                    egui::RichText::new(parent_dir)
+                                                        .small()
+                                                        .color(secondary_color),
+                                                );
+                                            }
+                                            ui.add_space(2.0);
+
+                                            if item_response.clicked() {
+                                                action = Some((path.clone(), false, true));
+                                            }
+                                        }
+                                    } else if !recent_files.is_empty() {
+                                        // Only files
+                                        ui.set_min_width(300.0);
+                                        ui.horizontal(|ui| {
+                                            ui.label(phosphor_rich_text(FILE_TEXT, 12.0).font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)));
+                                            ui.label(
+                                                egui::RichText::new(
+                                                    t!("status.recent_files_heading").to_string(),
+                                                )
+                                                .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)),
+                                            );
+                                        });
+                                        ui.separator();
+
+                                        for path in &recent_files {
+                                            let file_name = path
+                                                .file_name()
+                                                .and_then(|n| n.to_str())
+                                                .unwrap_or("Unknown");
+                                            let parent_dir =
+                                                path.parent().and_then(|p| p.to_str()).unwrap_or("");
+
+                                            let item_response = ui.add(
+                                                egui::Button::new(
+                                                    egui::RichText::new(file_name)
+                                                        .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY))
+                                                        .color(name_color),
+                                                )
+                                                .frame(false)
+                                                .min_size(egui::vec2(ui.available_width(), 0.0)),
+                                            );
+                                            item_response.clone().on_hover_text(
+                                                t!(
+                                                    "status.file_tooltip",
+                                                    path = path.display().to_string()
+                                                )
+                                                .to_string(),
+                                            );
+
+                                            if !parent_dir.is_empty() {
+                                                ui.label(
+                                                    egui::RichText::new(parent_dir)
+                                                        .small()
+                                                        .color(secondary_color),
+                                                );
+                                            }
+                                            ui.add_space(4.0);
+
+                                            if item_response.clicked() {
+                                                let shift_held = ui.input(|i| i.modifiers.shift);
+                                                action = Some((path.clone(), true, !shift_held));
+                                            }
+                                        }
+                                    } else {
+                                        // Only folders
+                                        ui.set_min_width(300.0);
+                                        ui.horizontal(|ui| {
+                                            ui.label(phosphor_rich_text(FOLDER, 12.0).font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)));
+                                            ui.label(
+                                                egui::RichText::new(
+                                                    t!("status.recent_folders_heading").to_string(),
+                                                )
+                                                .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)),
+                                            );
+                                        });
+                                        ui.separator();
+
+                                        for path in &recent_folders {
+                                            let folder_name = path
+                                                .file_name()
+                                                .and_then(|n| n.to_str())
+                                                .unwrap_or("Unknown");
+                                            let parent_dir =
+                                                path.parent().and_then(|p| p.to_str()).unwrap_or("");
+
+                                            let item_response = ui
+                                                .horizontal(|ui| {
+                                                    ui.label(
+                                                        phosphor_rich_text(FOLDER, 12.0)
+                                                            .color(folder_icon_color),
+                                                    );
+                                                    ui.add(
+                                                        egui::Button::new(
+                                                            egui::RichText::new(folder_name)
+                                                                .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY))
+                                                                .color(folder_icon_color),
+                                                        )
+                                                        .frame(false)
+                                                        .min_size(egui::vec2(250.0, 0.0)),
+                                                    )
+                                                })
+                                                .inner;
+                                            item_response.clone().on_hover_text(
+                                                t!(
+                                                    "status.folder_tooltip",
+                                                    path = path.display().to_string()
+                                                )
+                                                .to_string(),
+                                            );
+
+                                            if !parent_dir.is_empty() {
+                                                ui.label(
+                                                    egui::RichText::new(parent_dir)
+                                                        .small()
+                                                        .color(secondary_color),
+                                                );
+                                            }
+                                            ui.add_space(4.0);
+
+                                            if item_response.clicked() {
+                                                action = Some((path.clone(), false, true));
+                                            }
+                                        }
+                                    }
+
+                                    action
+                                })
+                                .inner
+                        });
+
+                        // Handle action after UI is done
+                        if let Some(popup_inner) = popup_response {
+                            if let Some((path, is_file, focus)) = popup_inner.inner {
+                                if is_file {
+                                    // Only close popup on normal click (focus=true)
+                                    // Keep open on shift+click to allow opening multiple files
+                                    if focus {
+                                        self.state.ui.show_recent_files_popup = false;
+                                    }
+                                    let time = self.get_app_time();
+                                    match self.open_file_smart(path.clone(), focus, Some(time)) {
+                                        Ok(_) => {
+                                            self.pending_cjk_check = true;
+                                            if focus {
+                                                debug!(
+                                                    "Opened recent file with focus: {}",
+                                                    path.display()
+                                                );
+                                            } else {
+                                                let time = self.get_app_time();
+                                                self.state.show_toast(
+                                                    t!(
+                                                        "notification.opened_background",
+                                                        name = path
+                                                            .file_name()
+                                                            .and_then(|n| n.to_str())
+                                                            .unwrap_or("file")
+                                                    )
+                                                    .to_string(),
+                                                    time,
+                                                    2.0,
+                                                );
+                                            }
+                                        }
+                                        Err(e) => {
+                                            warn!("Failed to open recent file: {}", e);
+                                            self.state.show_error(
+                                                t!("error.open_file_failed", error = e.to_string())
+                                                    .to_string(),
                                             );
                                         }
                                     }
-                                    Err(e) => {
-                                        warn!("Failed to open recent file: {}", e);
-                                        self.state.show_error(
-                                            t!("error.open_file_failed", error = e.to_string())
+                                } else {
+                                    // Open folder as workspace
+                                    self.state.ui.show_recent_files_popup = false;
+                                    match self.state.open_workspace(path.clone()) {
+                                        Ok(_) => {
+                                            let time = self.get_app_time();
+                                            let folder_name = path
+                                                .file_name()
+                                                .and_then(|n| n.to_str())
+                                                .unwrap_or("folder");
+                                            self.state.show_toast(
+                                                t!("notification.opened_workspace", name = folder_name)
+                                                    .to_string(),
+                                                time,
+                                                2.5,
+                                            );
+                                            debug!("Opened recent workspace: {}", path.display());
+                                        }
+                                        Err(e) => {
+                                            warn!("Failed to open recent workspace: {}", e);
+                                            self.state.show_error(
+                                                t!(
+                                                    "error.open_workspace_failed",
+                                                    error = e.to_string()
+                                                )
                                                 .to_string(),
-                                        );
-                                    }
-                                }
-                            } else {
-                                // Open folder as workspace
-                                self.state.ui.show_recent_files_popup = false;
-                                match self.state.open_workspace(path.clone()) {
-                                    Ok(_) => {
-                                        let time = self.get_app_time();
-                                        let folder_name = path
-                                            .file_name()
-                                            .and_then(|n| n.to_str())
-                                            .unwrap_or("folder");
-                                        self.state.show_toast(
-                                            t!("notification.opened_workspace", name = folder_name)
-                                                .to_string(),
-                                            time,
-                                            2.5,
-                                        );
-                                        debug!("Opened recent workspace: {}", path.display());
-                                    }
-                                    Err(e) => {
-                                        warn!("Failed to open recent workspace: {}", e);
-                                        self.state.show_error(
-                                            t!(
-                                                "error.open_workspace_failed",
-                                                error = e.to_string()
-                                            )
-                                            .to_string(),
-                                        );
+                                            );
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                // Add separator between left and right sections
-                ui.separator();
-
-                // LSP status (compact; hover for per-server detail)
-                let (lsp_summary, lsp_detail) = self.lsp_status_bar_text();
-                ui.label(
-                    egui::RichText::new(lsp_summary)
-                        .small()
-                        .color(status_accent),
-                )
-                .on_hover_text(lsp_detail);
-
-                // Diagnostic counts (errors/warnings across all files)
-                let (err_count, warn_count) = self.state.diagnostics.counts();
-                if err_count > 0 || warn_count > 0 {
-                    let err_color = if is_dark {
-                        egui::Color32::from_rgb(255, 100, 100)
-                    } else {
-                        egui::Color32::from_rgb(200, 40, 40)
-                    };
-                    let warn_color = if is_dark {
-                        egui::Color32::from_rgb(255, 200, 80)
-                    } else {
-                        egui::Color32::from_rgb(180, 130, 0)
-                    };
-                    let mut parts = Vec::new();
-                    if err_count > 0 {
-                        parts.push(format!("{} err", err_count));
-                    }
-                    if warn_count > 0 {
-                        parts.push(format!("{} warn", warn_count));
-                    }
-                    let primary_color = if err_count > 0 { err_color } else { warn_color };
-                    ui.label(
-                        egui::RichText::new(parts.join(" "))
-                            .small()
-                            .color(primary_color),
-                    );
-                }
-
-                ui.separator();
-
-                // Center: Toast message (temporary notifications) - shown inline, not expanding
-                if let Some(toast) = &self.state.ui.toast_message {
-                    ui.horizontal(|ui| {
-                        ui.label(phosphor_rich_text(CHECK, 12.0).italics().color(if is_dark {
-                            egui::Color32::from_rgb(120, 200, 120)
-                        } else {
-                            egui::Color32::from_rgb(40, 140, 40)
-                        }));
-                        ui.label(egui::RichText::new(toast).italics().color(if is_dark {
-                            egui::Color32::from_rgb(120, 200, 120)
-                        } else {
-                            egui::Color32::from_rgb(40, 140, 40)
-                        }));
-                    });
+                    // Add separator between left and right sections
                     ui.separator();
-                }
+
+                    // LSP status (compact; hover for per-server detail)
+                    let (lsp_summary, lsp_detail) = self.lsp_status_bar_text();
+                    ui.label(
+                        egui::RichText::new(lsp_summary)
+                            .small()
+                            .color(status_accent),
+                    )
+                    .on_hover_text(lsp_detail);
+
+                    // Diagnostic counts (errors/warnings across all files)
+                    let (err_count, warn_count) = self.state.diagnostics.counts();
+                    if err_count > 0 || warn_count > 0 {
+                        let err_color = if is_dark {
+                            egui::Color32::from_rgb(255, 100, 100)
+                        } else {
+                            egui::Color32::from_rgb(200, 40, 40)
+                        };
+                        let warn_color = if is_dark {
+                            egui::Color32::from_rgb(255, 200, 80)
+                        } else {
+                            egui::Color32::from_rgb(180, 130, 0)
+                        };
+                        let mut parts = Vec::new();
+                        if err_count > 0 {
+                            parts.push(format!("{} err", err_count));
+                        }
+                        if warn_count > 0 {
+                            parts.push(format!("{} warn", warn_count));
+                        }
+                        let primary_color = if err_count > 0 { err_color } else { warn_color };
+                        ui.label(
+                            egui::RichText::new(parts.join(" "))
+                                .small()
+                                .color(primary_color),
+                        );
+                    }
+
+                    ui.separator();
+
+                    // Center: Toast message (temporary notifications) - shown inline, not expanding
+                    if let Some(toast) = &self.state.ui.toast_message {
+                        ui.horizontal(|ui| {
+                            ui.label(phosphor_rich_text(CHECK, 12.0).italics().color(if is_dark {
+                                egui::Color32::from_rgb(120, 200, 120)
+                            } else {
+                                egui::Color32::from_rgb(40, 140, 40)
+                            }));
+                            ui.label(egui::RichText::new(toast).italics().color(if is_dark {
+                                egui::Color32::from_rgb(120, 200, 120)
+                            } else {
+                                egui::Color32::from_rgb(40, 140, 40)
+                            }));
+                        });
+                        ui.separator();
+                    }
+                    },
+                );
 
                 // Pre-compute cached text stats via &mut borrow before entering immutable tab borrow
                 let cached_stats = self.state.active_tab_mut().map(|tab| tab.text_stats());
 
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let right_response = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let help_response = ui
                         .add(egui::Button::new("?"))
                         .on_hover_text(t!("tooltip.about_help").to_string());
@@ -820,7 +841,8 @@ impl FerriteApp {
                             ui.label(stats.format_compact());
                         }
                     }
-                });
+                }).response;
+                ui.data_mut(|d| d.insert_temp(right_width_id, right_response.rect.width()));
             });
         });
 

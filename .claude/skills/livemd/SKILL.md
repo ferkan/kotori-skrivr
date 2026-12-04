@@ -190,7 +190,10 @@ line model. Leave them rendering as raw styled text.
 
 `scan.rs` and `map.rs` ship with unit tests. Non-negotiable cases:
 
-- Round-trip: for every source column, `to_source(to_display(c)) == c`.
+- Display-side round-trip: for every display column, `to_display(to_source(d)) == d`,
+  and `to_source` is monotonic non-decreasing (see "Which round-trip is required";
+  the source-side round-trip cannot hold and must not be tested).
+  `verify-livemd-map` checks this exhaustively up to a bound.
 - CJK / emoji / combining-mark lines — no panics, no byte-boundary slicing.
 - Unclosed markers (`**bold` with no terminator) render as literal text.
 - Nested emphasis (`***both***`, `**bold with `code` inside**`).

@@ -603,7 +603,7 @@ impl FerriteApp {
                             ViewSegmentAction::SetRendered => ViewMode::Rendered,
                             ViewSegmentAction::SetLiveMarkdown => ViewMode::LiveMarkdown,
                         };
-                        tab.view_mode = new_mode;
+                        tab.set_view_mode(new_mode);
                         self.state.mark_settings_dirty();
                         debug!("Title bar: Set view mode to {:?}", new_mode);
                     }
