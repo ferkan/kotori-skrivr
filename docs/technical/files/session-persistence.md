@@ -125,12 +125,18 @@ If Ferrite was launched with file paths (e.g. double-click while the app was clo
 
 ### Recovery vs. Disk Conflict Banner (task 106.5)
 
-When an identity-validated recovery file is applied but its buffer differs from
-the current disk content, the central panel renders a non-blocking banner above
-the editor for the active tab. Editing is allowed while the banner is visible —
-only the two action buttons clear it:
+When a recovery file is applied to a file that **changed on disk after the
+snapshot** (the disk hash no longer matches the recovery's anchor), the central
+panel renders a non-blocking banner above the editor for the active tab.
+Editing is allowed while the banner is visible; only the two action buttons
+clear it.
 
-- **Keep Recovered** (`AppState::keep_recovered_buffer`) — drops the conflict
+An ordinary quit with unsaved changes (disk unchanged since the snapshot) does
+**not** raise the banner: the tab is restored as modified, which is what the
+dirty dot already says. Until 2026-12 the banner fired in that case too, on
+every hot exit, while a real external change dropped the unsaved buffer.
+
+- **Keep My Changes** (`AppState::keep_recovered_buffer`) — drops the conflict
   entry; the buffer stays modified so the user can save manually.
 - **Reload from Disk** (`AppState::apply_reload_from_disk_for_conflict`) —
   replaces the tab buffer with the on-disk content captured at restore time
@@ -164,15 +170,18 @@ content in three layers, in order:
    the current disk content is hashed (same algorithm as
    `crate::config::hash_content`) and compared against
    `recovered.original_content_hash`. A mismatch means the file was edited
-   externally between sessions; the recovery is rejected and the caller falls
-   through to a fresh disk load. Encoding-failure on `read_to_string` is
-   tolerated (path identity is trusted).
+   externally between sessions. The unsaved buffer is kept, anchored to the
+   new disk text, and returned as
+   `RecoveredWithDiskDivergence { disk_changed: true, .. }`, which raises the
+   banner. Nothing is written to disk: auto-save uses its own temp files.
+   Encoding-failure on `read_to_string` is tolerated (path identity is
+   trusted).
 
 When all three layers pass and the recovered buffer differs from current disk
 content, `try_apply_recovery` returns
-`ResolvedContent::RecoveredWithDiskDivergence { content, on_disk_content }`
-and `restore_from_session_result` populates `AppState.recovery_conflicts` so
-the banner described above is rendered.
+`RecoveredWithDiskDivergence { content, on_disk_content, disk_changed: false }`:
+the tab is restored as modified with no banner. Only `disk_changed: true`
+populates `AppState.recovery_conflicts`.
 
 ### Disk-hash anchoring across recovery cycles
 

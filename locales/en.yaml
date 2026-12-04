@@ -764,11 +764,11 @@ recovery:
     restore_tooltip: "Restore all tabs from the previous session"
     start_fresh_tooltip: "Discard the previous session and start with an empty editor"
   conflict:
-    banner_text: "Recovered content differs from this file on disk."
-    keep_recovered: "Keep Recovered"
-    keep_recovered_tooltip: "Dismiss this notice and keep the recovered buffer. The tab stays modified so you can save manually."
+    banner_text: "This file changed on disk while it had unsaved changes here."
+    keep_recovered: "Keep My Changes"
+    keep_recovered_tooltip: "Keep your unsaved changes. The file on disk is untouched until you save."
     reload_disk: "Reload from Disk"
-    reload_disk_tooltip: "Replace the buffer with the current file on disk and discard the recovered changes."
+    reload_disk_tooltip: "Discard your unsaved changes and load the file as it is on disk now."
   untitled: "Untitled document"
 
 # Common buttons and actions

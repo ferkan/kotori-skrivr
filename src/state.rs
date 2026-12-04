@@ -3363,13 +3363,17 @@ enum ResolvedContent {
     /// current on-disk content even though the recovery file's identity
     /// (path + `original_content_hash`) matched at restore time.
     ///
-    /// The caller applies `content` to the tab and uses `on_disk_content` to
-    /// surface a non-blocking conflict banner so the user can pick
-    /// `Keep Recovered` (do nothing) or `Reload from Disk` (replace with the
-    /// disk version) instead of silently keeping one side. See task 106.5.
+    /// The caller applies `content` to the tab, anchored to `on_disk_content`
+    /// so the tab shows as modified. When `disk_changed` is set, the file was
+    /// edited outside the app after the recovery snapshot was taken, and the
+    /// caller surfaces a non-blocking conflict banner so the user can keep
+    /// their changes or reload the disk version (task 106.5). When it is not,
+    /// this is an ordinary quit with unsaved changes and the tab is simply
+    /// restored as modified.
     RecoveredWithDiskDivergence {
         content: String,
         on_disk_content: String,
+        disk_changed: bool,
     },
     /// Content loaded from disk with encoding detection
     FromDisk {
@@ -4985,6 +4989,7 @@ impl AppState {
                 Some(ResolvedContent::RecoveredWithDiskDivergence {
                     content,
                     on_disk_content,
+                    disk_changed: true,
                 }) => Some((
                     self.next_tab_id,
                     RecoveryConflict {
@@ -5017,6 +5022,7 @@ impl AppState {
                     ResolvedContent::RecoveredWithDiskDivergence {
                         content,
                         on_disk_content,
+                        ..
                     } => {
                         // CRITICAL: original_content must be the on-disk text,
                         // NOT the recovered buffer. Otherwise the tab loses its
@@ -5324,18 +5330,18 @@ impl AppState {
     ///    disk, and `recovered.original_content_hash` is `Some(want)`, the
     ///    current disk content is hashed (using the same algorithm as
     ///    [`crate::config::hash_content`]). A mismatch means the
-    ///    file was edited externally between sessions; we reject the
-    ///    recovery and fall through to a fresh disk load. If the file is
+    ///    file was edited externally between sessions; the recovered buffer
+    ///    is kept, anchored to the new disk text, with `disk_changed` set so
+    ///    the conflict banner lets the user choose. If the file is
     ///    unreadable as UTF-8 we trust the path-only identity to avoid
     ///    losing the user's recovered edits to encoding edge cases.
     ///
     /// On a clean identity match the buffer is applied via either
-    /// [`ResolvedContent::Recovered`] (no divergence — disk is byte-for-byte
+    /// [`ResolvedContent::Recovered`] (no divergence: disk is byte-for-byte
     /// identical to the recovered buffer) or
-    /// [`ResolvedContent::RecoveredWithDiskDivergence`] (disk has the same
-    /// hash the recovery was anchored to but its current content differs
-    /// from the recovered buffer — the user had unsaved edits we want to
-    /// surface via the conflict banner from task 106.5).
+    /// [`ResolvedContent::RecoveredWithDiskDivergence`] with `disk_changed`
+    /// unset (disk is what the recovery was anchored to and the user simply
+    /// had unsaved edits: restored as a modified tab, no banner).
     fn try_apply_recovery(
         session_tab: &crate::config::SessionTabState,
         recovered: &crate::config::RecoveryContent,
@@ -5401,9 +5407,10 @@ impl AppState {
             let got = crate::config::hash_content(disk);
             if got != want {
                 warn!(
-                    "Rejecting recovery for tab {} ({}): disk content hash {:?} \
-                     does not match recovered original_content_hash {:?}; the \
-                     file changed externally between sessions.",
+                    "Recovery for tab {} ({}): disk content hash {:?} does not \
+                     match recovered original_content_hash {:?}; the file \
+                     changed externally between sessions. Keeping the unsaved \
+                     buffer and flagging the conflict.",
                     session_tab.tab_id, session_tab.display_title, got, want
                 );
                 crate::diag::event(
@@ -5419,7 +5426,16 @@ impl AppState {
                         Some(got),
                     ),
                 );
-                return None;
+                // The unsaved buffer is the user's work and the new disk text
+                // is someone else's; keep both and let the user choose. This
+                // used to return None, which dropped the unsaved edits without
+                // a word. Nothing is written: auto-save goes to its own temp
+                // files, and the banner offers Reload from Disk.
+                return Some(ResolvedContent::RecoveredWithDiskDivergence {
+                    content: recovered.content.clone(),
+                    on_disk_content: disk.clone(),
+                    disk_changed: true,
+                });
             }
         }
 
@@ -5445,6 +5461,7 @@ impl AppState {
             Some(on_disk_content) => ResolvedContent::RecoveredWithDiskDivergence {
                 content: recovered.content.clone(),
                 on_disk_content,
+                disk_changed: false,
             },
             None => ResolvedContent::Recovered(recovered.content.clone()),
         })
@@ -6226,9 +6243,9 @@ mod tests {
     fn test_recovery_identity_hash_match_with_divergence_returns_divergence() {
         use crate::config::RecoveryContent;
         // Path matches, disk-hash matches the recorded `original_content_hash`,
-        // but the recovered buffer has unsaved edits on top of disk. Surface
-        // RecoveredWithDiskDivergence so 106.5's banner can offer Reload from
-        // Disk vs Keep Recovered.
+        // and the recovered buffer has unsaved edits on top of disk: an
+        // ordinary quit with unsaved changes. Restore them anchored to disk,
+        // without flagging a conflict.
         let dir = tempfile::tempdir().expect("tempdir");
         let path = dir.path().join("identity-divergent.md");
         let disk_body = "v1 disk";
@@ -6248,21 +6265,24 @@ mod tests {
             ResolvedContent::RecoveredWithDiskDivergence {
                 content,
                 on_disk_content,
+                disk_changed,
             } => {
                 assert_eq!(content, recovered_buffer);
                 assert_eq!(on_disk_content, disk_body);
+                assert!(!disk_changed, "an unchanged file is not a conflict");
             }
             other => panic!("expected divergence variant, got {other:?}"),
         }
     }
 
     #[test]
-    fn test_recovery_identity_hash_mismatch_rejected() {
+    fn test_recovery_identity_hash_mismatch_keeps_edits_and_flags_conflict() {
         use crate::config::RecoveryContent;
         // Path matches but disk has been edited externally between
         // sessions, so the disk hash no longer matches the recovery's
-        // `original_content_hash`. Reject so the user does not silently
-        // overwrite the new disk content with stale recovery.
+        // `original_content_hash`. Neither side may be lost silently: keep
+        // the unsaved buffer, anchor it to the new disk text, and flag the
+        // conflict so the user chooses.
         let dir = tempfile::tempdir().expect("tempdir");
         let path = dir.path().join("identity-hashmiss.md");
         std::fs::write(&path, "external edit").expect("write");
@@ -6276,10 +6296,18 @@ mod tests {
             Some(crate::config::hash_content("recovery-time disk content")),
         );
 
-        assert!(
-            AppState::try_apply_recovery(&st, &rc).is_none(),
-            "hash mismatch must reject so caller falls through to disk load"
-        );
+        match AppState::try_apply_recovery(&st, &rc) {
+            Some(ResolvedContent::RecoveredWithDiskDivergence {
+                content,
+                on_disk_content,
+                disk_changed,
+            }) => {
+                assert_eq!(content, "stale recovery buffer");
+                assert_eq!(on_disk_content, "external edit");
+                assert!(disk_changed);
+            }
+            other => panic!("expected the edits kept with a flagged conflict, got {other:?}"),
+        }
     }
 
     #[test]
