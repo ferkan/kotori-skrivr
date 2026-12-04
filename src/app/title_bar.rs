@@ -18,6 +18,16 @@ const WINDOW_CHROME_BTN_SIZE: egui::Vec2 = egui::vec2(29.0, 18.0);
 /// Scale factor for chrome icon geometry (matches button shrink).
 const WINDOW_CHROME_ICON_SCALE: f32 = 0.8;
 
+/// Whether the OS draws the window controls. On macOS the window keeps its
+/// native decorations under a transparent, full-size title bar (`main.rs`),
+/// so the real traffic lights, resize edges, shadow and full-screen behaviour
+/// come from AppKit, and this title bar only draws the app's own controls.
+pub(crate) const NATIVE_WINDOW_CONTROLS: bool = cfg!(target_os = "macos");
+
+/// Horizontal room the traffic lights occupy at the left of the title bar:
+/// three 12 pt buttons with 8 pt gaps from a 20 pt inset, plus breathing room.
+const MACOS_TRAFFIC_LIGHTS_WIDTH: f32 = 78.0;
+
 impl FerriteApp {
     /// Render the custom title bar panel.
     pub(crate) fn render_title_bar(
@@ -82,20 +92,27 @@ impl FerriteApp {
                 ui.set_height(title_bar_height);
 
                 ui.horizontal_centered(|ui| {
-                    ui.add_space(8.0);
-
-                    // App icon/logo - display texture if available, fallback to emoji
-                    if let Some(texture) = &self.app_logo_texture {
-                        let logo_size = 18.0; // Match title bar height nicely
-                        ui.add(
-                            egui::Image::new(texture)
-                                .fit_to_exact_size(egui::vec2(logo_size, logo_size)),
-                        );
+                    if NATIVE_WINDOW_CONTROLS {
+                        // Clear the traffic lights, which sit over this strip.
+                        ui.add_space(MACOS_TRAFFIC_LIGHTS_WIDTH);
                     } else {
-                        ui.label(egui::RichText::new(NOTE_PENCIL).font(phosphor_font(14.0)));
+                        ui.add_space(8.0);
                     }
 
-                    ui.add_space(4.0); // Reduced spacing between icon and title
+                    // App icon/logo - display texture if available, fallback to emoji.
+                    // A Mac title bar carries no app icon; the Dock has it.
+                    if !NATIVE_WINDOW_CONTROLS {
+                        if let Some(texture) = &self.app_logo_texture {
+                            let logo_size = 18.0; // Match title bar height nicely
+                            ui.add(
+                                egui::Image::new(texture)
+                                    .fit_to_exact_size(egui::vec2(logo_size, logo_size)),
+                            );
+                        } else {
+                            ui.label(egui::RichText::new(NOTE_PENCIL).font(phosphor_font(14.0)));
+                        }
+                        ui.add_space(4.0); // Reduced spacing between icon and title
+                    }
 
                     // Window title (dynamically generated) - use consistent sizing
                     // Offset text slightly upward to better align with icon center
@@ -194,178 +211,184 @@ impl FerriteApp {
 
                     // Window control buttons (right-to-left)
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        // ── Close button (×) ──────────────────────────────────────────────
-                        let close_btn = ui.add(
-                            egui::Button::new(egui::RichText::new(" ").size(14.0))
-                                .frame(false)
-                                .min_size(WINDOW_CHROME_BTN_SIZE),
-                        );
-                        // Rounded hover background; white icon on hover, normal otherwise
-                        let close_icon_color = if close_btn.hovered() {
-                            ui.painter().rect_filled(
-                                close_btn.rect,
-                                egui::CornerRadius::same(4),
-                                close_hover_color,
+                        // macOS draws its own traffic lights in the corner
+                        // (see `main.rs`); custom close/maximize/minimize are
+                        // for the platforms where the window is undecorated.
+                        if !NATIVE_WINDOW_CONTROLS {
+                            // ── Close button (×) ──────────────────────────────────────────────
+                            let close_btn = ui.add(
+                                egui::Button::new(egui::RichText::new(" ").size(14.0))
+                                    .frame(false)
+                                    .min_size(WINDOW_CHROME_BTN_SIZE),
                             );
-                            egui::Color32::WHITE
-                        } else {
-                            text_color
-                        };
-                        // Draw × as two crisp diagonal line segments
-                        {
-                            let c = close_btn.rect.center();
-                            let d = 5.5_f32 * WINDOW_CHROME_ICON_SCALE;
-                            let stroke = egui::Stroke::new(1.5, close_icon_color);
-                            ui.painter().line_segment(
-                                [egui::pos2(c.x - d, c.y - d), egui::pos2(c.x + d, c.y + d)],
-                                stroke,
-                            );
-                            ui.painter().line_segment(
-                                [egui::pos2(c.x + d, c.y - d), egui::pos2(c.x - d, c.y + d)],
-                                stroke,
-                            );
-                        }
-                        if close_btn.clicked() && self.state.request_exit() {
-                            self.should_exit = true;
-                        }
-                        let close_label = t!("a11y.close_button").to_string();
-                        crate::ui::a11y::name_widget(&close_btn, &close_label, true);
-                        crate::ui::a11y::focus_ring(ui, &close_btn, 4);
-                        close_btn.on_hover_text(close_label);
+                            // Rounded hover background; white icon on hover, normal otherwise
+                            let close_icon_color = if close_btn.hovered() {
+                                ui.painter().rect_filled(
+                                    close_btn.rect,
+                                    egui::CornerRadius::same(4),
+                                    close_hover_color,
+                                );
+                                egui::Color32::WHITE
+                            } else {
+                                text_color
+                            };
+                            // Draw × as two crisp diagonal line segments
+                            {
+                                let c = close_btn.rect.center();
+                                let d = 5.5_f32 * WINDOW_CHROME_ICON_SCALE;
+                                let stroke = egui::Stroke::new(1.5, close_icon_color);
+                                ui.painter().line_segment(
+                                    [egui::pos2(c.x - d, c.y - d), egui::pos2(c.x + d, c.y + d)],
+                                    stroke,
+                                );
+                                ui.painter().line_segment(
+                                    [egui::pos2(c.x + d, c.y - d), egui::pos2(c.x - d, c.y + d)],
+                                    stroke,
+                                );
+                            }
+                            if close_btn.clicked() && self.state.request_exit() {
+                                self.should_exit = true;
+                            }
+                            let close_label = t!("a11y.close_button").to_string();
+                            crate::ui::a11y::name_widget(&close_btn, &close_label, true);
+                            crate::ui::a11y::focus_ring(ui, &close_btn, 4);
+                            close_btn.on_hover_text(close_label);
 
-                        // ── Maximize / Restore button ──────────────────────────────────────
-                        let max_btn = ui.add(
-                            egui::Button::new(egui::RichText::new(" ").size(14.0))
-                                .frame(false)
-                                .min_size(WINDOW_CHROME_BTN_SIZE),
-                        );
-                        if max_btn.hovered() {
-                            ui.painter().rect_filled(
-                                max_btn.rect,
-                                egui::CornerRadius::same(4),
-                                button_hover_color,
+                            // ── Maximize / Restore button ──────────────────────────────────────
+                            let max_btn = ui.add(
+                                egui::Button::new(egui::RichText::new(" ").size(14.0))
+                                    .frame(false)
+                                    .min_size(WINDOW_CHROME_BTN_SIZE),
                             );
-                        }
-                        // Draw maximize/restore icon (always visible, even on hover)
-                        let max_center = max_btn.rect.center();
-                        let stroke = egui::Stroke::new(1.5, text_color);
-                        if is_maximized {
-                            // Restore icon: two overlapping rectangles
-                            let size = 4.5 * WINDOW_CHROME_ICON_SCALE;
-                            let offset = 2.0 * WINDOW_CHROME_ICON_SCALE;
-                            // Back rectangle (offset up-right) - show top and right edges only
-                            let back_min = egui::pos2(
-                                max_center.x - size + offset,
-                                max_center.y - size - offset,
-                            );
-                            let back_max = egui::pos2(
-                                max_center.x + size + offset,
-                                max_center.y + size - offset,
-                            );
-                            let back_top_right = egui::pos2(back_max.x, back_min.y);
-                            ui.painter().line_segment(
-                                [egui::pos2(back_min.x + size, back_min.y), back_top_right],
-                                stroke,
-                            );
-                            ui.painter()
-                                .line_segment([back_top_right, back_max], stroke);
-                            ui.painter().line_segment(
-                                [back_max, egui::pos2(back_min.x + size, back_max.y)],
-                                stroke,
-                            );
-                            // Front rectangle (main)
-                            let front_rect = egui::Rect::from_center_size(
-                                egui::pos2(
-                                    max_center.x - offset / 2.0,
-                                    max_center.y + offset / 2.0,
-                                ),
-                                egui::vec2(size * 2.0, size * 2.0),
-                            );
-                            ui.painter().rect_stroke(
-                                front_rect,
-                                0.0,
-                                stroke,
-                                egui::StrokeKind::Inside,
-                            );
-                        } else {
-                            // Maximize icon: rectangle with thicker top edge (suggests a window title bar)
-                            let size = 5.5 * WINDOW_CHROME_ICON_SCALE;
-                            let rect = egui::Rect::from_center_size(
-                                max_center,
-                                egui::vec2(size * 2.0, size * 2.0),
-                            );
-                            let top_stroke =
-                                egui::Stroke::new(2.0 * WINDOW_CHROME_ICON_SCALE, text_color);
-                            ui.painter().line_segment(
-                                [
-                                    egui::pos2(rect.min.x, rect.min.y),
-                                    egui::pos2(rect.max.x, rect.min.y),
-                                ],
-                                top_stroke,
-                            );
-                            ui.painter().line_segment(
-                                [
-                                    egui::pos2(rect.max.x, rect.min.y),
-                                    egui::pos2(rect.max.x, rect.max.y),
-                                ],
-                                stroke,
-                            );
-                            ui.painter().line_segment(
-                                [
-                                    egui::pos2(rect.max.x, rect.max.y),
-                                    egui::pos2(rect.min.x, rect.max.y),
-                                ],
-                                stroke,
-                            );
-                            ui.painter().line_segment(
-                                [
-                                    egui::pos2(rect.min.x, rect.max.y),
-                                    egui::pos2(rect.min.x, rect.min.y),
-                                ],
-                                stroke,
-                            );
-                        }
-                        if max_btn.clicked() {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!is_maximized));
-                        }
-                        let max_tooltip = if is_maximized {
-                            t!("a11y.restore_button").to_string()
-                        } else {
-                            t!("a11y.maximize_button").to_string()
-                        };
-                        crate::ui::a11y::name_widget(&max_btn, &max_tooltip, true);
-                        crate::ui::a11y::focus_ring(ui, &max_btn, 4);
-                        max_btn.on_hover_text(max_tooltip);
+                            if max_btn.hovered() {
+                                ui.painter().rect_filled(
+                                    max_btn.rect,
+                                    egui::CornerRadius::same(4),
+                                    button_hover_color,
+                                );
+                            }
+                            // Draw maximize/restore icon (always visible, even on hover)
+                            let max_center = max_btn.rect.center();
+                            let stroke = egui::Stroke::new(1.5, text_color);
+                            if is_maximized {
+                                // Restore icon: two overlapping rectangles
+                                let size = 4.5 * WINDOW_CHROME_ICON_SCALE;
+                                let offset = 2.0 * WINDOW_CHROME_ICON_SCALE;
+                                // Back rectangle (offset up-right) - show top and right edges only
+                                let back_min = egui::pos2(
+                                    max_center.x - size + offset,
+                                    max_center.y - size - offset,
+                                );
+                                let back_max = egui::pos2(
+                                    max_center.x + size + offset,
+                                    max_center.y + size - offset,
+                                );
+                                let back_top_right = egui::pos2(back_max.x, back_min.y);
+                                ui.painter().line_segment(
+                                    [egui::pos2(back_min.x + size, back_min.y), back_top_right],
+                                    stroke,
+                                );
+                                ui.painter()
+                                    .line_segment([back_top_right, back_max], stroke);
+                                ui.painter().line_segment(
+                                    [back_max, egui::pos2(back_min.x + size, back_max.y)],
+                                    stroke,
+                                );
+                                // Front rectangle (main)
+                                let front_rect = egui::Rect::from_center_size(
+                                    egui::pos2(
+                                        max_center.x - offset / 2.0,
+                                        max_center.y + offset / 2.0,
+                                    ),
+                                    egui::vec2(size * 2.0, size * 2.0),
+                                );
+                                ui.painter().rect_stroke(
+                                    front_rect,
+                                    0.0,
+                                    stroke,
+                                    egui::StrokeKind::Inside,
+                                );
+                            } else {
+                                // Maximize icon: rectangle with thicker top edge (suggests a window title bar)
+                                let size = 5.5 * WINDOW_CHROME_ICON_SCALE;
+                                let rect = egui::Rect::from_center_size(
+                                    max_center,
+                                    egui::vec2(size * 2.0, size * 2.0),
+                                );
+                                let top_stroke =
+                                    egui::Stroke::new(2.0 * WINDOW_CHROME_ICON_SCALE, text_color);
+                                ui.painter().line_segment(
+                                    [
+                                        egui::pos2(rect.min.x, rect.min.y),
+                                        egui::pos2(rect.max.x, rect.min.y),
+                                    ],
+                                    top_stroke,
+                                );
+                                ui.painter().line_segment(
+                                    [
+                                        egui::pos2(rect.max.x, rect.min.y),
+                                        egui::pos2(rect.max.x, rect.max.y),
+                                    ],
+                                    stroke,
+                                );
+                                ui.painter().line_segment(
+                                    [
+                                        egui::pos2(rect.max.x, rect.max.y),
+                                        egui::pos2(rect.min.x, rect.max.y),
+                                    ],
+                                    stroke,
+                                );
+                                ui.painter().line_segment(
+                                    [
+                                        egui::pos2(rect.min.x, rect.max.y),
+                                        egui::pos2(rect.min.x, rect.min.y),
+                                    ],
+                                    stroke,
+                                );
+                            }
+                            if max_btn.clicked() {
+                                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!is_maximized));
+                            }
+                            let max_tooltip = if is_maximized {
+                                t!("a11y.restore_button").to_string()
+                            } else {
+                                t!("a11y.maximize_button").to_string()
+                            };
+                            crate::ui::a11y::name_widget(&max_btn, &max_tooltip, true);
+                            crate::ui::a11y::focus_ring(ui, &max_btn, 4);
+                            max_btn.on_hover_text(max_tooltip);
 
-                        // ── Minimize button (–) ────────────────────────────────────────────
-                        let min_btn = ui.add(
-                            egui::Button::new(egui::RichText::new(" ").size(14.0))
-                                .frame(false)
-                                .min_size(WINDOW_CHROME_BTN_SIZE),
-                        );
-                        if min_btn.hovered() {
-                            ui.painter().rect_filled(
-                                min_btn.rect,
-                                egui::CornerRadius::same(4),
-                                button_hover_color,
+                            // ── Minimize button (–) ────────────────────────────────────────────
+                            let min_btn = ui.add(
+                                egui::Button::new(egui::RichText::new(" ").size(14.0))
+                                    .frame(false)
+                                    .min_size(WINDOW_CHROME_BTN_SIZE),
                             );
+                            if min_btn.hovered() {
+                                ui.painter().rect_filled(
+                                    min_btn.rect,
+                                    egui::CornerRadius::same(4),
+                                    button_hover_color,
+                                );
+                            }
+                            let center = min_btn.rect.center();
+                            let min_half = 6.0 * WINDOW_CHROME_ICON_SCALE;
+                            ui.painter().line_segment(
+                                [
+                                    egui::pos2(center.x - min_half, center.y),
+                                    egui::pos2(center.x + min_half, center.y),
+                                ],
+                                egui::Stroke::new(1.5, text_color),
+                            );
+                            if min_btn.clicked() {
+                                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                            }
+                            let min_label = t!("a11y.minimize_button").to_string();
+                            crate::ui::a11y::name_widget(&min_btn, &min_label, true);
+                            crate::ui::a11y::focus_ring(ui, &min_btn, 4);
+                            min_btn.on_hover_text(min_label);
+
                         }
-                        let center = min_btn.rect.center();
-                        let min_half = 6.0 * WINDOW_CHROME_ICON_SCALE;
-                        ui.painter().line_segment(
-                            [
-                                egui::pos2(center.x - min_half, center.y),
-                                egui::pos2(center.x + min_half, center.y),
-                            ],
-                            egui::Stroke::new(1.5, text_color),
-                        );
-                        if min_btn.clicked() {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-                        }
-                        let min_label = t!("a11y.minimize_button").to_string();
-                        crate::ui::a11y::name_widget(&min_btn, &min_label, true);
-                        crate::ui::a11y::focus_ring(ui, &min_btn, 4);
-                        min_btn.on_hover_text(min_label);
 
                         // Fullscreen button - draw expand arrows icon
                         let is_fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));

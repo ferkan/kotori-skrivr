@@ -304,6 +304,23 @@ fn main() -> eframe::Result<()> {
         .with_inner_size([window_size.width, window_size.height])
         .with_min_inner_size([400.0, 300.0]);
 
+    // On macOS keep the native window frame but let the content run under a
+    // transparent title bar: AppKit then draws the real traffic lights over
+    // our own title-bar strip and provides resize edges, the window shadow,
+    // rounded corners and native full screen. An undecorated window drew
+    // Windows-style minimize/maximize/close buttons on the right instead.
+    // The Windows GL workaround above (transparent, undecorated) does not
+    // apply here.
+    #[cfg(target_os = "macos")]
+    {
+        viewport = viewport
+            .with_decorations(true)
+            .with_transparent(false)
+            .with_fullsize_content_view(true)
+            .with_title_shown(false)
+            .with_titlebar_shown(false);
+    }
+
     // Set application icon if available
     if let Some(icon) = app_icon {
         viewport = viewport.with_icon(icon);
