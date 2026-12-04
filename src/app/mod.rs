@@ -1189,13 +1189,9 @@ impl FerriteApp {
         // autosave file records the disk identity it was anchored to —
         // recovery uses this to detect external edits between sessions
         // (task 106 — hardened recovery).
-        let mut tabs_to_save: Vec<(
-            usize,
-            usize,
-            Option<std::path::PathBuf>,
-            String,
-            Option<u64>,
-        )> = Vec::new();
+        /// A tab awaiting auto-save: (index, tab id, path, content, disk content hash).
+        type PendingAutoSave = (usize, usize, Option<std::path::PathBuf>, String, Option<u64>);
+        let mut tabs_to_save: Vec<PendingAutoSave> = Vec::new();
 
         for i in 0..tab_count {
             if let Some(tab) = self.state.tab(i) {
@@ -1750,12 +1746,11 @@ impl FerriteApp {
 
         // Side panel toggle strip (shown when outline panel is closed, hidden in Zen Mode)
         let blocks_resize_clicks = self.window_resize_state.blocks_widget_clicks();
-        if !self.state.settings.outline_enabled && !zen_mode {
-            if crate::ui::side_panel_toggle_strip(ui, &theme_colors, blocks_resize_clicks) {
+        if !self.state.settings.outline_enabled && !zen_mode
+            && crate::ui::side_panel_toggle_strip(ui, &theme_colors, blocks_resize_clicks) {
                 self.state.settings.outline_enabled = true;
                 self.state.mark_settings_dirty();
             }
-        }
 
         if self.state.settings.outline_enabled && !zen_mode {
             // Update outline if content changed
@@ -2031,12 +2026,10 @@ impl FerriteApp {
                         } else {
                             egui::Color32::from_rgb(160, 160, 180)
                         }
+                    } else if is_dark {
+                        egui::Color32::from_rgb(60, 60, 70)
                     } else {
-                        if is_dark {
-                            egui::Color32::from_rgb(60, 60, 70)
-                        } else {
-                            egui::Color32::from_rgb(200, 200, 210)
-                        }
+                        egui::Color32::from_rgb(200, 200, 210)
                     };
                     ui.painter().rect_filled(
                         egui::Rect::from_center_size(handle_rect.center(), egui::vec2(60.0, 3.0)),
@@ -2122,12 +2115,10 @@ impl FerriteApp {
                         } else {
                             egui::Color32::from_rgb(160, 160, 180)
                         }
+                    } else if is_dark {
+                        egui::Color32::from_rgb(60, 60, 70)
                     } else {
-                        if is_dark {
-                            egui::Color32::from_rgb(60, 60, 70)
-                        } else {
-                            egui::Color32::from_rgb(200, 200, 210)
-                        }
+                        egui::Color32::from_rgb(200, 200, 210)
                     };
                     ui.painter().rect_filled(
                         egui::Rect::from_center_size(handle_rect.center(), egui::vec2(60.0, 3.0)),

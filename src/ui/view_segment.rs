@@ -73,22 +73,22 @@ pub(crate) const SEGMENT_TEXT_LIGHT: Color32 = Color32::from_rgb(60, 60, 65);
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ViewSegmentAction {
     /// Switch to Raw mode
-    SetRaw,
+    Raw,
     /// Switch to Split mode
-    SetSplit,
+    Split,
     /// Switch to Rendered mode
-    SetRendered,
+    Rendered,
     /// Switch to LiveMarkdown mode
-    SetLiveMarkdown,
+    LiveMarkdown,
 }
 
 /// Map a `ViewMode` to the action that switches to it.
 fn action_for_mode(mode: ViewMode) -> ViewSegmentAction {
     match mode {
-        ViewMode::Raw => ViewSegmentAction::SetRaw,
-        ViewMode::Split => ViewSegmentAction::SetSplit,
-        ViewMode::Rendered => ViewSegmentAction::SetRendered,
-        ViewMode::LiveMarkdown => ViewSegmentAction::SetLiveMarkdown,
+        ViewMode::Raw => ViewSegmentAction::Raw,
+        ViewMode::Split => ViewSegmentAction::Split,
+        ViewMode::Rendered => ViewSegmentAction::Rendered,
+        ViewMode::LiveMarkdown => ViewSegmentAction::LiveMarkdown,
     }
 }
 
@@ -405,12 +405,12 @@ impl ViewModeSegment {
         ui.painter().rect_filled(rect, CORNER_ROUNDING, bg_color);
 
         let segments = [
-            (ViewMode::Raw, "R", "Raw Editor", ViewSegmentAction::SetRaw),
+            (ViewMode::Raw, "R", "Raw Editor", ViewSegmentAction::Raw),
             (
                 ViewMode::Rendered,
                 "V",
                 "Rendered View",
-                ViewSegmentAction::SetRendered,
+                ViewSegmentAction::Rendered,
             ),
         ];
 
@@ -641,13 +641,13 @@ mod tests {
 
     #[test]
     fn test_view_segment_action_equality() {
-        assert_eq!(ViewSegmentAction::SetRaw, ViewSegmentAction::SetRaw);
-        assert_ne!(ViewSegmentAction::SetRaw, ViewSegmentAction::SetSplit);
+        assert_eq!(ViewSegmentAction::Raw, ViewSegmentAction::Raw);
+        assert_ne!(ViewSegmentAction::Raw, ViewSegmentAction::Split);
     }
 
     #[test]
     fn test_view_mode_segment_default() {
-        let segment = ViewModeSegment::default();
+        let segment = ViewModeSegment;
         let _ = segment;
     }
 }

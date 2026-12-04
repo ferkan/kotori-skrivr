@@ -234,7 +234,7 @@ fn score_delimiter(lines: &[&str], delimiter: u8) -> usize {
     // 2. Penalize single-column results (probably wrong delimiter)
     let column_score = if first_count == 1 {
         10 // Very low score for single column
-    } else if first_count >= 2 && first_count <= 50 {
+    } else if (2..=50).contains(&first_count) {
         50 + first_count.min(20) // Good range
     } else {
         30 // Too many columns is suspicious
@@ -399,11 +399,10 @@ fn is_numeric_value(s: &str) -> bool {
 
     // Remove common prefixes/suffixes
     let cleaned: String = s
-        .trim_start_matches(|c| c == '$' || c == '€' || c == '£' || c == '¥')
+        .trim_start_matches(['$', '€', '£', '¥'])
         .trim_end_matches('%')
         .trim()
-        .replace(',', "")
-        .replace(' ', "");
+        .replace([',', ' '], "");
 
     // Check if it's a valid number
     cleaned.parse::<f64>().is_ok()
@@ -1230,7 +1229,7 @@ fn render_row_cells(
                     params.state.selected_cell = Some((row_idx, col_idx));
                 }
                 if response.double_clicked() {
-                    begin_cell_edit(&mut params.state, row_idx, col_idx, cell);
+                    begin_cell_edit(params.state, row_idx, col_idx, cell);
                     response.request_focus();
                 }
             }
@@ -1262,14 +1261,14 @@ fn render_row_cells(
 
                 if enter_pressed {
                     let new_value = params.state.edit_buffer.clone();
-                    queue_cell_commit(&mut params.state, row_idx, col_idx, new_value);
+                    queue_cell_commit(params.state, row_idx, col_idx, new_value);
                 } else if escape_pressed {
-                    cancel_cell_edit(&mut params.state);
+                    cancel_cell_edit(params.state);
                 } else if edit_response.lost_focus()
                     && !ui.input(|i| i.pointer.any_pressed())
                 {
                     let new_value = params.state.edit_buffer.clone();
-                    queue_cell_commit(&mut params.state, row_idx, col_idx, new_value);
+                    queue_cell_commit(params.state, row_idx, col_idx, new_value);
                 }
             }
         } else if ui.is_rect_visible(rect) {
@@ -1857,23 +1856,23 @@ impl<'a> CsvViewer<'a> {
                                     .and_then(|r| r.get(col))
                                     .map(|s| s.as_str())
                                     .unwrap_or("");
-                                begin_cell_edit(&mut self.state, row, col, value);
+                                begin_cell_edit(self.state, row, col, value);
                             }
                         }
 
                         let row_count = data.row_count;
                         let col_count = data.num_columns;
                         if ui.input(|i| i.key_pressed(Key::ArrowUp)) {
-                            move_selected_cell(&mut self.state, row_count, col_count, -1, 0);
+                            move_selected_cell(self.state, row_count, col_count, -1, 0);
                         }
                         if ui.input(|i| i.key_pressed(Key::ArrowDown)) {
-                            move_selected_cell(&mut self.state, row_count, col_count, 1, 0);
+                            move_selected_cell(self.state, row_count, col_count, 1, 0);
                         }
                         if ui.input(|i| i.key_pressed(Key::ArrowLeft)) {
-                            move_selected_cell(&mut self.state, row_count, col_count, 0, -1);
+                            move_selected_cell(self.state, row_count, col_count, 0, -1);
                         }
                         if ui.input(|i| i.key_pressed(Key::ArrowRight)) {
-                            move_selected_cell(&mut self.state, row_count, col_count, 0, 1);
+                            move_selected_cell(self.state, row_count, col_count, 0, 1);
                         }
                     }
                 }
@@ -1900,7 +1899,7 @@ impl<'a> CsvViewer<'a> {
 
                 let mut edit_params = if editing_enabled {
                     Some(CsvCellEditParams {
-                        state: &mut self.state,
+                        state: self.state,
                         editing_enabled: true,
                     })
                 } else {
@@ -1972,7 +1971,7 @@ impl<'a> CsvViewer<'a> {
             });
 
         apply_pending_cell_commit(
-            &mut self.state,
+            self.state,
             data,
             self.content,
             delimiter,
@@ -2037,7 +2036,7 @@ fn truncate_cell_to_pixel_width(
     let mut lo = 0usize;
     let mut hi = chars.len();
     while lo < hi {
-        let mid = lo + (hi - lo + 1) / 2;
+        let mid = lo + (hi - lo).div_ceil(2);
         let candidate: String = chars.iter().take(mid).collect();
         if measure_text_width(ui, &candidate, font_id, color) <= available {
             lo = mid;
@@ -2844,9 +2843,6 @@ mod tests {
         let content = vec![b'x'; 20_000];
         let hash1 = hash_content_bytes(&content);
 
-        let mut modified = content.clone();
-        modified[10_000] = b'y'; // Modify the middle (outside sample)
-        let hash2 = hash_content_bytes(&modified);
         // Middle change might not be detected (by design for speed)
         // This is acceptable — the hash is for fast invalidation, not cryptographic
 

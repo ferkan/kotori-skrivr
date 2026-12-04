@@ -47,8 +47,10 @@ pub enum UpdateCheckResult {
 
 /// State of the update checker (used by the settings panel).
 #[derive(Debug, Clone)]
+#[derive(Default)]
 pub enum UpdateState {
     /// Ready to check (initial state)
+    #[default]
     Idle,
     /// Currently checking GitHub API
     Checking,
@@ -63,11 +65,6 @@ pub enum UpdateState {
     Error(String),
 }
 
-impl Default for UpdateState {
-    fn default() -> Self {
-        Self::Idle
-    }
-}
 
 // ============================================================================
 // Version Comparison

@@ -125,7 +125,7 @@ impl RenderedEditSession {
             let state = self
                 .blocks
                 .entry(block)
-                .or_insert_with(BlockEditState::default);
+                .or_default();
             state.pending_activation = Some(activation);
             return;
         }
@@ -140,7 +140,7 @@ impl RenderedEditSession {
         let state = self
             .blocks
             .entry(block)
-            .or_insert_with(BlockEditState::default);
+            .or_default();
         state.pending_activation = Some(activation);
     }
 
@@ -183,7 +183,7 @@ impl RenderedEditSession {
         let state = self
             .blocks
             .entry(block)
-            .or_insert_with(BlockEditState::default);
+            .or_default();
         if state.text != new_text {
             log::trace!("RenderedEditSession: text changed block {:?}", block);
         }
@@ -236,7 +236,7 @@ impl RenderedEditSession {
         let state = self
             .blocks
             .entry(block)
-            .or_insert_with(BlockEditState::default);
+            .or_default();
         state.formatted_editing = false;
     }
 }
@@ -280,7 +280,7 @@ impl RenderedEditSession {
             let state = self
                 .blocks
                 .entry(block)
-                .or_insert_with(BlockEditState::default);
+                .or_default();
             state.pending_activation = Some(activation);
             return;
         }
@@ -384,7 +384,7 @@ mod tests {
 
     fn with_ui(mut f: impl FnMut(&mut Ui)) {
         let ctx = egui::Context::default();
-        ctx.run_ui(egui::RawInput::default(), |ctx| {
+        let _ = ctx.run_ui(egui::RawInput::default(), |ctx| {
             egui::CentralPanel::default().show_inside(ctx, |ui| {
                 f(ui);
             });

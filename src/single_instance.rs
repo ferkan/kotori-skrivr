@@ -190,11 +190,10 @@ fn try_forward_paths(port: u16, paths: &[PathBuf]) -> bool {
         }
     }
 
-    if paths.is_empty() {
-        if stream.write_all(b"__FOCUS__\n").is_err() {
+    if paths.is_empty()
+        && stream.write_all(b"__FOCUS__\n").is_err() {
             return false;
         }
-    }
 
     let _ = stream.flush();
     let _ = stream.shutdown(Shutdown::Write);
@@ -235,6 +234,7 @@ fn get_pid_file_path() -> Option<PathBuf> {
     get_config_dir().ok().map(|dir| dir.join(PID_FILE_NAME))
 }
 
+#[cfg(target_os = "windows")]
 fn read_primary_pid() -> Option<u32> {
     let pid_path = get_pid_file_path()?;
     let content = std::fs::read_to_string(pid_path).ok()?;

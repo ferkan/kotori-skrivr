@@ -553,9 +553,11 @@ impl LineCache {
         job.wrap.max_width = wrap_width.unwrap_or(f32::INFINITY);
 
         for segment in segments {
-            let mut format = TextFormat::default();
-            format.font_id = font_id.clone();
-            format.color = segment.color;
+            let format = TextFormat {
+                font_id: font_id.clone(),
+                color: segment.color,
+                ..Default::default()
+            };
             // Note: bold/italic would require different font_ids, which egui handles internally
             job.append(&segment.text, 0.0, format);
         }
@@ -1151,7 +1153,7 @@ mod tests {
                 let ctx = egui::Context::default();
                 ctx.set_fonts(egui::FontDefinitions::default());
                 let mut galley = None;
-                ctx.run_ui(egui::RawInput::default(), |ui| {
+                let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
                     galley = Some(ui.ctx().fonts_mut(|fonts| {
                         fonts.layout_job(LayoutJob::simple(
                             " ".to_owned(),
@@ -1507,7 +1509,7 @@ mod tests {
         let ctx = egui::Context::default();
         ctx.set_fonts(egui::FontDefinitions::default());
         let mut result_len = None;
-        ctx.run_ui(egui::RawInput::default(), |ui| {
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
             let painter = ui.painter();
             let segments = vec![plain_segment("hello")];
             cache.get_galley_styled("hello", false, &segments, 20.0, painter, None);
@@ -1524,7 +1526,7 @@ mod tests {
         let mut cache = LineCache::new();
         let ctx = egui::Context::default();
         ctx.set_fonts(egui::FontDefinitions::default());
-        ctx.run_ui(egui::RawInput::default(), |ui| {
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
             let painter = ui.painter();
             let segments = vec![plain_segment("hello")];
             cache.get_galley_styled("hello", false, &segments, 20.0, painter, None);
@@ -1551,8 +1553,8 @@ mod tests {
         // introduce a fractional mismatch unrelated to what this test checks.
         let line_height_px = 25.0_f32;
         let mut galley = None;
-        let _ = ctx.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let _ = ctx.run_ui(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show_inside(ctx, |ui| {
                 let painter = ui.painter();
                 galley = Some(cache.get_galley_styled("", false, &[], line_height_px, painter, None));
             });

@@ -19,7 +19,7 @@ pub(crate) fn draw_subgraph(
     let rect = Rect::from_min_size(layout.pos + offset, layout.size);
 
     // Use alternating fill colors for nested subgraphs
-    let fill_color = if depth % 2 == 0 {
+    let fill_color = if depth.is_multiple_of(2) {
         colors.subgraph_fill
     } else {
         colors.subgraph_fill_alt

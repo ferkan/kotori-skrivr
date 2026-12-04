@@ -113,8 +113,7 @@ fn detect_markdown_headings(lines: &[&str], fold_state: &mut FoldState) {
         let end_line = if i + 1 < headings.len() {
             // Look for the next heading of same or higher (lower number) level
             let mut found_end = None;
-            for j in (i + 1)..headings.len() {
-                let (next_line, next_level, _) = &headings[j];
+            for (next_line, next_level, _) in &headings[(i + 1)..] {
                 if *next_level <= *level {
                     // Found a heading of same or higher level
                     found_end = Some(next_line.saturating_sub(1));
@@ -336,8 +335,7 @@ fn detect_indentation_folds(lines: &[&str], fold_state: &mut FoldState) {
         let mut end_line = i;
         let mut found_nested = false;
 
-        for j in (i + 1)..lines.len() {
-            let future_line = lines[j];
+        for (j, &future_line) in lines.iter().enumerate().skip(i + 1) {
             let future_trimmed = future_line.trim();
 
             // Skip empty lines but don't end the fold

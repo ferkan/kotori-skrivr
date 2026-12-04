@@ -572,7 +572,7 @@ fn prettify_theme_name(name: &str) -> String {
         "zenburn" => "Zenburn".to_string(),
         // Default: capitalize and replace separators
         _ => name
-            .split(|c| c == '-' || c == '_' || c == '.')
+            .split(['-', '_', '.'])
             .map(|word| {
                 let mut chars = word.chars();
                 match chars.next() {
@@ -882,10 +882,10 @@ mod tests {
             let syntax1 = highlighter.find_syntax_for_language(alias);
             let syntax2 = highlighter.find_syntax_for_language(canonical);
 
-            if syntax1.is_some() && syntax2.is_some() {
+            if let (Some(syntax1), Some(syntax2)) = (syntax1, syntax2) {
                 assert_eq!(
-                    syntax1.unwrap().name,
-                    syntax2.unwrap().name,
+                    syntax1.name,
+                    syntax2.name,
                     "Alias {} should map to same syntax as {}",
                     alias,
                     canonical

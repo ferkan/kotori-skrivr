@@ -153,11 +153,10 @@ fn scan_list_prefix(s: &str) -> Option<usize> {
     while n < bytes.len() && bytes[n].is_ascii_digit() {
         n += 1;
     }
-    if n > 0 && n < bytes.len() && (bytes[n] == b'.' || bytes[n] == b')') {
-        if n + 1 < bytes.len() && bytes[n + 1] == b' ' {
+    if n > 0 && n < bytes.len() && (bytes[n] == b'.' || bytes[n] == b')')
+        && n + 1 < bytes.len() && bytes[n + 1] == b' ' {
             return Some(n + 2);
         }
-    }
     None
 }
 
@@ -242,11 +241,10 @@ fn find_single_delim_close(text: &str, from: usize, end: usize, ch: u8) -> Optio
     let bytes = text.as_bytes();
     let mut i = from;
     while i < end {
-        if bytes[i] == ch {
-            if can_close(text, i) {
+        if bytes[i] == ch
+            && can_close(text, i) {
                 return Some(i);
             }
-        }
         i += 1;
     }
     None
@@ -406,7 +404,7 @@ fn inline_scan(text: &str, start: usize, end: usize, style: InlineStyle, spans: 
 
         // Bold-italic ***...*** / ___...___
         if b == b'*' || b == b'_' {
-            let delim3: String = std::iter::repeat(b as char).take(3).collect();
+            let delim3: String = std::iter::repeat_n(b as char, 3).collect();
             if text[i..end].starts_with(delim3.as_str()) && can_open(text, i + 3, end) {
                 if let Some(close) = find_delim_close(text, i + 3, end, &delim3) {
                     flush!(i);
@@ -433,7 +431,7 @@ fn inline_scan(text: &str, start: usize, end: usize, style: InlineStyle, spans: 
 
         // Bold **...** / __...__
         if b == b'*' || b == b'_' {
-            let delim2: String = std::iter::repeat(b as char).take(2).collect();
+            let delim2: String = std::iter::repeat_n(b as char, 2).collect();
             if text[i..end].starts_with(delim2.as_str()) && can_open(text, i + 2, end) {
                 if let Some(close) = find_delim_close(text, i + 2, end, &delim2) {
                     flush!(i);

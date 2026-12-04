@@ -175,24 +175,19 @@ mod tests {
     use super::*;
     use crate::theme::typescale::chrome;
 
-    #[test]
-    fn control_width_fits_the_settings_pane() {
-        // The settings content area is narrower than the window; a control
-        // wider than this would clip or force horizontal scrolling.
-        assert!(CONTROL_WIDTH <= 260.0);
-        assert!(SLIDER_WIDTH < CONTROL_WIDTH);
-    }
+    // The settings content area is narrower than the window; a control
+    // wider than this would clip or force horizontal scrolling.
+    const _: () = assert!(CONTROL_WIDTH <= 260.0, "control wider than the settings pane");
+    const _: () = assert!(SLIDER_WIDTH < CONTROL_WIDTH, "slider must be narrower than a control");
 
-    #[test]
-    fn section_spacing_separates_more_above_than_below() {
-        // A heading belongs to the content beneath it, so it must sit closer to
-        // that than to the section it follows.
-        assert!(SECTION_SPACING_ABOVE > SECTION_SPACING_BELOW);
-    }
+    // A heading belongs to the content beneath it, so it must sit closer to
+    // that than to the section it follows.
+    const _: () = assert!(
+        SECTION_SPACING_ABOVE > SECTION_SPACING_BELOW,
+        "section headings must sit closer to the content below than the section above"
+    );
 
-    #[test]
-    fn text_sizes_respect_the_chrome_minimum() {
-        assert!(chrome::SMALL >= chrome::MINIMUM);
-        assert!(chrome::BODY >= chrome::MINIMUM);
-    }
+    // Text sizes respect the chrome minimum.
+    const _: () = assert!(chrome::SMALL >= chrome::MINIMUM, "chrome SMALL below MINIMUM");
+    const _: () = assert!(chrome::BODY >= chrome::MINIMUM, "chrome BODY below MINIMUM");
 }

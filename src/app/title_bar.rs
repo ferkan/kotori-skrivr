@@ -516,7 +516,7 @@ impl FerriteApp {
                         if TitleBarButton::show(
                             ui,
                             GEAR,
-                            &t!("tooltip.settings").to_string(),
+                            &t!("tooltip.settings"),
                             false,
                             is_dark,
                         )
@@ -598,10 +598,10 @@ impl FerriteApp {
                 if let Some(view_action) = title_bar_view_action {
                     if let Some(tab) = self.state.active_tab_mut() {
                         let new_mode = match view_action {
-                            ViewSegmentAction::SetRaw => ViewMode::Raw,
-                            ViewSegmentAction::SetSplit => ViewMode::Split,
-                            ViewSegmentAction::SetRendered => ViewMode::Rendered,
-                            ViewSegmentAction::SetLiveMarkdown => ViewMode::LiveMarkdown,
+                            ViewSegmentAction::Raw => ViewMode::Raw,
+                            ViewSegmentAction::Split => ViewMode::Split,
+                            ViewSegmentAction::Rendered => ViewMode::Rendered,
+                            ViewSegmentAction::LiveMarkdown => ViewMode::LiveMarkdown,
                         };
                         tab.set_view_mode(new_mode);
                         self.state.mark_settings_dirty();

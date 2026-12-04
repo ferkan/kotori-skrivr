@@ -160,25 +160,30 @@ mod tests {
         assert!(heading_space_above_ratio(4) > 0.0, "every heading gets air");
     }
 
-    #[test]
-    fn chrome_scale_is_ordered_and_above_the_minimum() {
-        assert!(chrome::TITLE > chrome::SECTION);
-        assert!(chrome::SECTION > chrome::BODY);
-        assert!(chrome::BODY > chrome::SMALL);
-        assert!(chrome::SMALL >= chrome::MINIMUM);
-        // Chrome leads tighter than the document: short labels, not prose.
-        assert!(chrome::LINE_HEIGHT < DEFAULT_BODY_LINE_HEIGHT + 0.1);
-    }
+    // The chrome scale is ordered and above the minimum.
+    const _: () = assert!(chrome::TITLE > chrome::SECTION, "chrome TITLE must exceed SECTION");
+    const _: () = assert!(chrome::SECTION > chrome::BODY, "chrome SECTION must exceed BODY");
+    const _: () = assert!(chrome::BODY > chrome::SMALL, "chrome BODY must exceed SMALL");
+    const _: () = assert!(chrome::SMALL >= chrome::MINIMUM, "chrome SMALL must not fall below MINIMUM");
+    // Chrome leads tighter than the document: short labels, not prose.
+    const _: () = assert!(
+        chrome::LINE_HEIGHT < DEFAULT_BODY_LINE_HEIGHT + 0.1,
+        "chrome must lead tighter than the document"
+    );
 
-    #[test]
-    fn default_line_height_is_within_the_settable_range() {
-        assert!(DEFAULT_BODY_LINE_HEIGHT >= MIN_LINE_HEIGHT);
-        assert!(DEFAULT_BODY_LINE_HEIGHT <= MAX_LINE_HEIGHT);
-        assert!(
-            HEADING_LINE_HEIGHT < DEFAULT_BODY_LINE_HEIGHT,
-            "display sizes need proportionally less leading than body"
-        );
-    }
+    // The default line height is within the settable range.
+    const _: () = assert!(
+        DEFAULT_BODY_LINE_HEIGHT >= MIN_LINE_HEIGHT,
+        "default body line height below the settable minimum"
+    );
+    const _: () = assert!(
+        DEFAULT_BODY_LINE_HEIGHT <= MAX_LINE_HEIGHT,
+        "default body line height above the settable maximum"
+    );
+    const _: () = assert!(
+        HEADING_LINE_HEIGHT < DEFAULT_BODY_LINE_HEIGHT,
+        "display sizes need proportionally less leading than body"
+    );
 
     /// The concrete scale at the default 16px body, so a change to any ratio
     /// shows up here as a readable pixel diff rather than a float nudge.

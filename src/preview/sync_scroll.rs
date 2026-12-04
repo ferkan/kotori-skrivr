@@ -530,9 +530,7 @@ impl SyncScrollState {
         // Find the closest mapping before this line
         let before = self
             .mappings
-            .iter()
-            .filter(|m| m.source_lines.1 < line)
-            .next_back();
+            .iter().rfind(|m| m.source_lines.1 < line);
 
         // Find the closest mapping after this line
         let after = self.mappings.iter().find(|m| m.source_lines.0 > line);
@@ -581,9 +579,7 @@ impl SyncScrollState {
         // Find closest mappings and interpolate
         let before = self
             .mappings
-            .iter()
-            .filter(|m| m.rendered_range.1 < rendered_y)
-            .next_back();
+            .iter().rfind(|m| m.rendered_range.1 < rendered_y);
 
         let after = self
             .mappings

@@ -106,16 +106,16 @@ impl KeyModifiers {
     }
 
     /// Convert to egui::Modifiers for comparison
-    pub fn to_egui(&self) -> egui::Modifiers {
+    pub fn to_egui(self) -> egui::Modifiers {
         let mut mods = egui::Modifiers::NONE;
         if self.ctrl {
-            mods = mods | egui::Modifiers::COMMAND;
+            mods |= egui::Modifiers::COMMAND;
         }
         if self.shift {
-            mods = mods | egui::Modifiers::SHIFT;
+            mods |= egui::Modifiers::SHIFT;
         }
         if self.alt {
-            mods = mods | egui::Modifiers::ALT;
+            mods |= egui::Modifiers::ALT;
         }
         // Note: raw_ctrl is handled specially in KeyBinding::matches()
         mods
@@ -244,7 +244,7 @@ pub enum KeyCode {
 
 impl KeyCode {
     /// Convert to egui::Key
-    pub fn to_egui(&self) -> egui::Key {
+    pub fn to_egui(self) -> egui::Key {
         match self {
             // Letters
             KeyCode::A => egui::Key::A,
@@ -947,18 +947,12 @@ impl ShortcutCommand {
 /// while providing easy access methods.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+#[derive(Default)]
 pub struct KeyboardShortcuts {
     /// Custom bindings that override defaults (command -> binding)
     bindings: std::collections::HashMap<ShortcutCommand, KeyBinding>,
 }
 
-impl Default for KeyboardShortcuts {
-    fn default() -> Self {
-        Self {
-            bindings: std::collections::HashMap::new(),
-        }
-    }
-}
 
 impl KeyboardShortcuts {
     /// Get the binding for a command (custom or default)
@@ -1238,19 +1232,19 @@ impl ParagraphIndent {
     /// Get the indentation value in em units.
     ///
     /// Returns `None` for `Off` (no indentation).
-    pub fn to_em(&self) -> Option<f32> {
+    pub fn to_em(self) -> Option<f32> {
         match self {
             ParagraphIndent::Off => None,
             ParagraphIndent::Chinese => Some(2.0),
             ParagraphIndent::Japanese => Some(1.0),
-            ParagraphIndent::Custom(tenths) => Some(*tenths as f32 / 10.0),
+            ParagraphIndent::Custom(tenths) => Some(tenths as f32 / 10.0),
         }
     }
 
     /// Get the indentation value in pixels given a font size.
     ///
     /// Returns `None` for `Off` (no indentation).
-    pub fn to_pixels(&self, font_size: f32) -> Option<f32> {
+    pub fn to_pixels(self, font_size: f32) -> Option<f32> {
         self.to_em().map(|em| em * font_size)
     }
 
@@ -1271,7 +1265,7 @@ impl ParagraphIndent {
     /// Get CSS text-indent value string.
     ///
     /// Returns `None` for `Off`.
-    pub fn to_css(&self) -> Option<String> {
+    pub fn to_css(self) -> Option<String> {
         self.to_em().map(|em| format!("{}em", em))
     }
 }
@@ -1417,13 +1411,13 @@ impl MaxLineWidth {
     /// Convert to pixel width given a font's approximate character width.
     ///
     /// Returns `None` for `Off` (no limit).
-    pub fn to_pixels(&self, char_width: f32) -> Option<f32> {
+    pub fn to_pixels(self, char_width: f32) -> Option<f32> {
         match self {
             MaxLineWidth::Off => None,
             MaxLineWidth::Col80 => Some(char_width * 80.0),
             MaxLineWidth::Col100 => Some(char_width * 100.0),
             MaxLineWidth::Col120 => Some(char_width * 120.0),
-            MaxLineWidth::Custom(px) => Some(*px as f32),
+            MaxLineWidth::Custom(px) => Some(px as f32),
         }
     }
 
@@ -1501,7 +1495,7 @@ impl LogLevel {
     }
 
     /// Convert to log::LevelFilter for env_logger initialization.
-    pub fn to_level_filter(&self) -> log::LevelFilter {
+    pub fn to_level_filter(self) -> log::LevelFilter {
         match self {
             LogLevel::Debug => log::LevelFilter::Debug,
             LogLevel::Info => log::LevelFilter::Info,
@@ -3052,13 +3046,13 @@ impl Settings {
         const MAX_POSITION: f32 = 10000.0;
         const MIN_POSITION: f32 = -10000.0;
         if let Some(x) = self.window_size.x {
-            if !x.is_finite() || x < MIN_POSITION || x > MAX_POSITION {
+            if !x.is_finite() || !(MIN_POSITION..=MAX_POSITION).contains(&x) {
                 log::warn!("Invalid window X position {}, resetting to default", x);
                 self.window_size.x = None;
             }
         }
         if let Some(y) = self.window_size.y {
-            if !y.is_finite() || y < MIN_POSITION || y > MAX_POSITION {
+            if !y.is_finite() || !(MIN_POSITION..=MAX_POSITION).contains(&y) {
                 log::warn!("Invalid window Y position {}, resetting to default", y);
                 self.window_size.y = None;
             }
@@ -3213,8 +3207,10 @@ mod tests {
 
     #[test]
     fn test_add_recent_file() {
-        let mut settings = Settings::default();
-        settings.max_recent_files = 3;
+        let mut settings = Settings {
+            max_recent_files: 3,
+            ..Default::default()
+        };
 
         settings.add_recent_file(PathBuf::from("/file1.md"));
         settings.add_recent_file(PathBuf::from("/file2.md"));
@@ -3252,12 +3248,14 @@ mod tests {
         // Create a path that doesn't exist
         let nonexistent_file = temp_dir.join("nonexistent_file_12345.md");
 
-        let mut settings = Settings::default();
-        settings.recent_files = vec![
-            existing_file.clone(),
-            nonexistent_file.clone(),
-            PathBuf::from("/definitely/does/not/exist.md"),
-        ];
+        let mut settings = Settings {
+            recent_files: vec![
+                existing_file.clone(),
+                nonexistent_file.clone(),
+                PathBuf::from("/definitely/does/not/exist.md"),
+            ],
+            ..Default::default()
+        };
 
         assert_eq!(settings.recent_files.len(), 3);
 
@@ -3275,8 +3273,10 @@ mod tests {
 
     #[test]
     fn test_prune_stale_recent_files_empty_list() {
-        let mut settings = Settings::default();
-        settings.recent_files = Vec::new();
+        let mut settings = Settings {
+            recent_files: Vec::new(),
+            ..Default::default()
+        };
 
         let removed = settings.prune_stale_recent_files();
         assert_eq!(removed, 0);
@@ -3294,12 +3294,14 @@ mod tests {
         // Create a path that doesn't exist
         let nonexistent_dir = temp_dir.join("nonexistent_workspace_12345");
 
-        let mut settings = Settings::default();
-        settings.recent_workspaces = vec![
-            existing_dir.clone(),
-            nonexistent_dir.clone(),
-            PathBuf::from("/definitely/does/not/exist/folder"),
-        ];
+        let mut settings = Settings {
+            recent_workspaces: vec![
+                existing_dir.clone(),
+                nonexistent_dir.clone(),
+                PathBuf::from("/definitely/does/not/exist/folder"),
+            ],
+            ..Default::default()
+        };
 
         assert_eq!(settings.recent_workspaces.len(), 3);
 
@@ -3317,8 +3319,10 @@ mod tests {
 
     #[test]
     fn test_prune_stale_recent_workspaces_empty_list() {
-        let mut settings = Settings::default();
-        settings.recent_workspaces = Vec::new();
+        let mut settings = Settings {
+            recent_workspaces: Vec::new(),
+            ..Default::default()
+        };
 
         let removed = settings.prune_stale_recent_workspaces();
         assert_eq!(removed, 0);
@@ -3337,8 +3341,10 @@ mod tests {
             writeln!(file, "test").unwrap();
         }
 
-        let mut settings = Settings::default();
-        settings.recent_workspaces = vec![file_path.clone()];
+        let mut settings = Settings {
+            recent_workspaces: vec![file_path.clone()],
+            ..Default::default()
+        };
 
         // Should prune because it's a file, not a directory
         let removed = settings.prune_stale_recent_workspaces();
@@ -3453,8 +3459,10 @@ mod tests {
 
     #[test]
     fn test_settings_serialize_default_view_mode() {
-        let mut settings = Settings::default();
-        settings.default_view_mode = ViewMode::Split;
+        let settings = Settings {
+            default_view_mode: ViewMode::Split,
+            ..Default::default()
+        };
         let json = serde_json::to_string(&settings).unwrap();
         assert!(json.contains("\"default_view_mode\":\"split\""));
     }
@@ -3743,8 +3751,10 @@ mod tests {
     // ─────────────────────────────────────────────────────────────────────────
     #[test]
     fn test_sanitize_font_size() {
-        let mut settings = Settings::default();
-        settings.font_size = 4.0;
+        let mut settings = Settings {
+            font_size: 4.0,
+            ..Default::default()
+        };
         settings.sanitize();
         assert_eq!(settings.font_size, Settings::MIN_FONT_SIZE);
 
@@ -3784,8 +3794,10 @@ mod tests {
 
     #[test]
     fn test_sanitize_tab_size() {
-        let mut settings = Settings::default();
-        settings.tab_size = 0;
+        let mut settings = Settings {
+            tab_size: 0,
+            ..Default::default()
+        };
         settings.sanitize();
         assert_eq!(settings.tab_size, Settings::MIN_TAB_SIZE);
 
@@ -3796,8 +3808,10 @@ mod tests {
 
     #[test]
     fn test_sanitize_split_ratio() {
-        let mut settings = Settings::default();
-        settings.split_ratio = -0.5;
+        let mut settings = Settings {
+            split_ratio: -0.5,
+            ..Default::default()
+        };
         settings.sanitize();
         assert_eq!(settings.split_ratio, 0.0);
 
@@ -3808,22 +3822,26 @@ mod tests {
 
     #[test]
     fn test_sanitize_recent_files() {
-        let mut settings = Settings::default();
-        settings.max_recent_files = 2;
-        settings.recent_files = vec![
-            PathBuf::from("/file1.md"),
-            PathBuf::from("/file2.md"),
-            PathBuf::from("/file3.md"),
-        ];
+        let mut settings = Settings {
+            max_recent_files: 2,
+            recent_files: vec![
+                PathBuf::from("/file1.md"),
+                PathBuf::from("/file2.md"),
+                PathBuf::from("/file3.md"),
+            ],
+            ..Default::default()
+        };
         settings.sanitize();
         assert_eq!(settings.recent_files.len(), 2);
     }
 
     #[test]
     fn test_sanitize_active_tab_index() {
-        let mut settings = Settings::default();
-        settings.last_open_tabs = vec![TabInfo::default()];
-        settings.active_tab_index = 5;
+        let mut settings = Settings {
+            last_open_tabs: vec![TabInfo::default()],
+            active_tab_index: 5,
+            ..Default::default()
+        };
         settings.sanitize();
         assert_eq!(settings.active_tab_index, 0);
     }
@@ -3968,8 +3986,10 @@ mod tests {
             crate::theme::typescale::DEFAULT_BODY_LINE_HEIGHT
         );
 
-        let mut s = Settings::default();
-        s.line_height = 0.2;
+        let mut s = Settings {
+            line_height: 0.2,
+            ..Default::default()
+        };
         s.sanitize();
         assert_eq!(s.line_height, crate::theme::typescale::MIN_LINE_HEIGHT);
 
@@ -4086,8 +4106,10 @@ mod tests {
 
     #[test]
     fn test_settings_serialize_max_line_width() {
-        let mut settings = Settings::default();
-        settings.max_line_width = MaxLineWidth::Col80;
+        let settings = Settings {
+            max_line_width: MaxLineWidth::Col80,
+            ..Default::default()
+        };
         let json = serde_json::to_string(&settings).unwrap();
         assert!(json.contains("\"max_line_width\":\"80\""));
     }
@@ -4102,10 +4124,11 @@ mod tests {
     #[test]
     fn test_settings_sanitize_custom_line_width() {
         // Test clamping of custom line width
-        let mut settings = Settings::default();
-
         // Below minimum
-        settings.max_line_width = MaxLineWidth::Custom(100);
+        let mut settings = Settings {
+            max_line_width: MaxLineWidth::Custom(100),
+            ..Default::default()
+        };
         settings.sanitize();
         assert_eq!(
             settings.max_line_width,
@@ -4338,8 +4361,10 @@ mod tests {
 
     #[test]
     fn test_csv_rainbow_columns_serialization() {
-        let mut settings = Settings::default();
-        settings.csv_rainbow_columns = true;
+        let settings = Settings {
+            csv_rainbow_columns: true,
+            ..Default::default()
+        };
         let json = serde_json::to_string(&settings).unwrap();
         assert!(json.contains("\"csv_rainbow_columns\":true"));
     }
@@ -4455,8 +4480,10 @@ mod tests {
 
     #[test]
     fn test_settings_serialize_minimap_mode() {
-        let mut settings = Settings::default();
-        settings.minimap_mode = MinimapMode::Semantic;
+        let settings = Settings {
+            minimap_mode: MinimapMode::Semantic,
+            ..Default::default()
+        };
         let json = serde_json::to_string(&settings).unwrap();
         assert!(json.contains("\"minimap_mode\":\"semantic\""));
     }
@@ -4649,7 +4676,7 @@ mod tests {
 
     #[test]
     fn test_keyboard_shortcuts_conflict_detection() {
-        let mut shortcuts = KeyboardShortcuts::default();
+        let shortcuts = KeyboardShortcuts::default();
 
         // Get Save binding
         let save_binding = shortcuts.get(ShortcutCommand::Save);
@@ -4727,11 +4754,11 @@ mod tests {
     #[test]
     fn test_panel_visibility_defaults() {
         let settings = Settings::default();
-        assert_eq!(settings.ai_panel_visible, false);
-        assert_eq!(settings.database_panel_visible, false);
-        assert_eq!(settings.ssh_panel_visible, false);
-        assert_eq!(settings.productivity_panel_visible, false);
-        assert_eq!(settings.productivity_panel_docked, true);
+        assert!(!settings.ai_panel_visible);
+        assert!(!settings.database_panel_visible);
+        assert!(!settings.ssh_panel_visible);
+        assert!(!settings.productivity_panel_visible);
+        assert!(settings.productivity_panel_docked);
     }
 
     #[test]
@@ -4744,23 +4771,25 @@ mod tests {
 
         let settings: Settings = serde_json::from_str(old_config).unwrap();
         // New fields should default to false
-        assert_eq!(settings.ai_panel_visible, false);
+        assert!(!settings.ai_panel_visible);
     }
 
     #[test]
     fn test_settings_roundtrip() {
-        let mut settings = Settings::default();
-        settings.ai_panel_visible = true;
-        settings.database_panel_visible = true;
+        let settings = Settings {
+            ai_panel_visible: true,
+            database_panel_visible: true,
+            ..Default::default()
+        };
 
         // Serialize
         let json = serde_json::to_string(&settings).unwrap();
 
         // Deserialize
         let loaded: Settings = serde_json::from_str(&json).unwrap();
-        assert_eq!(loaded.ai_panel_visible, true);
-        assert_eq!(loaded.database_panel_visible, true);
-        assert_eq!(loaded.ssh_panel_visible, false);
+        assert!(loaded.ai_panel_visible);
+        assert!(loaded.database_panel_visible);
+        assert!(!loaded.ssh_panel_visible);
     }
 
     #[test]
@@ -4768,9 +4797,11 @@ mod tests {
         let s = Settings::default();
         assert!(!s.code_execution_consent_acknowledged);
 
-        let mut settings = Settings::default();
-        settings.code_execution_consent_acknowledged = true;
-        settings.enable_code_execution = true;
+        let settings = Settings {
+            code_execution_consent_acknowledged: true,
+            enable_code_execution: true,
+            ..Default::default()
+        };
         let json = serde_json::to_string(&settings).unwrap();
         let loaded: Settings = serde_json::from_str(&json).unwrap();
         assert!(loaded.code_execution_consent_acknowledged);

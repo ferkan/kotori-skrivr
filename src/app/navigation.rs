@@ -412,8 +412,8 @@ impl FerriteApp {
         self.terminal_panel_state.toggle();
 
         // Try to auto-load workspace layout when panel opens (if enabled and not yet loaded)
-        if self.terminal_panel_state.is_visible() && self.state.settings.terminal_auto_load_layout {
-            if self.terminal_panel_state.try_load_workspace_layout() {
+        if self.terminal_panel_state.is_visible() && self.state.settings.terminal_auto_load_layout
+            && self.terminal_panel_state.try_load_workspace_layout() {
                 let time = self.get_app_time();
                 self.state.show_toast(
                     t!("notification.loaded_terminal_layout").to_string(),
@@ -421,7 +421,6 @@ impl FerriteApp {
                     2.0,
                 );
             }
-        }
 
         let time = self.get_app_time();
         if self.terminal_panel_state.is_visible() {

@@ -1288,12 +1288,12 @@ impl<'a> MarkdownEditor<'a> {
 
         let block_count = doc.root.children.len();
         let block_line_ranges = block_line_ranges_from_nodes(&doc.root.children);
-        let block_structure_valid = culling_state.as_ref().map_or(false, |s| {
+        let block_structure_valid = culling_state.as_ref().is_some_and(|s| {
             s.block_heights.len() == block_count
                 && (s.available_width - outer_available_width).abs() < 1.0
                 && block_structure_matches(&s.block_line_ranges, &doc.root.children)
         });
-        let has_valid_heights = culling_state.as_ref().map_or(false, |s| {
+        let has_valid_heights = culling_state.as_ref().is_some_and(|s| {
             s.content_hash == content_hash
                 && s.block_heights.len() == block_count
                 && (s.available_width - outer_available_width).abs() < 1.0
@@ -5789,7 +5789,7 @@ fn render_wikilink(
         Color32::from_rgb(
             colors.link.r().saturating_sub(30),
             colors.link.g(),
-            colors.link.b().saturating_add(20).min(255),
+            colors.link.b().saturating_add(20),
         )
     } else {
         // Broken link: dimmed red/orange
@@ -5818,7 +5818,7 @@ fn render_wikilink(
     // the parent paragraph's ui.interact() call swallows Label::clicked().
     let (primary_released, pointer_pos) =
         ui.input(|i| (i.pointer.primary_released(), i.pointer.interact_pos()));
-    let was_clicked = primary_released && pointer_pos.map_or(false, |pos| link_rect.contains(pos));
+    let was_clicked = primary_released && pointer_pos.is_some_and(|pos| link_rect.contains(pos));
 
     // Tooltip showing the target and status
     let tooltip = if !target_exists {
@@ -6949,7 +6949,7 @@ mod tests {
         let mut captured: Vec<egui::Id> = Vec::new();
 
         for _content in ["# Alpha\n", "# Alpha edited\n"] {
-            ctx.run_ui(egui::RawInput::default(), |ctx| {
+            let _ = ctx.run_ui(egui::RawInput::default(), |ctx| {
                 egui::CentralPanel::default().show_inside(ctx, |ui| {
                     ui.push_id(editor_id, |ui| {
                         ui.push_id(0u64, |ui| {
@@ -6980,7 +6980,7 @@ mod tests {
         let mut ids = Vec::new();
 
         for epoch in [0u64, 1u64] {
-            ctx.run_ui(egui::RawInput::default(), |ctx| {
+            let _ = ctx.run_ui(egui::RawInput::default(), |ctx| {
                 egui::CentralPanel::default().show_inside(ctx, |ui| {
                     ui.push_id(editor_id, |ui| {
                         ui.push_id(epoch, |ui| {

@@ -95,6 +95,7 @@ pub struct FlowSubgraph {
 
 /// Custom style for a node defined via classDef.
 #[derive(Debug, Clone)]
+#[derive(Default)]
 pub struct NodeStyle {
     /// Fill color (background)
     pub fill: Option<Color32>,
@@ -106,16 +107,6 @@ pub struct NodeStyle {
     pub color: Option<Color32>,
 }
 
-impl Default for NodeStyle {
-    fn default() -> Self {
-        Self {
-            fill: None,
-            stroke: None,
-            stroke_width: None,
-            color: None,
-        }
-    }
-}
 
 impl NodeStyle {
     /// Merge class-based style with per-node `style` directive; explicit `style` fields win.

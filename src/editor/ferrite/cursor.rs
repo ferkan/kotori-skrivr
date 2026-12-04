@@ -270,8 +270,8 @@ mod tests {
         // Same position
         let e = Cursor::new(0, 5);
         assert!(a == e);
-        assert!(!(a < e));
-        assert!(!(a > e));
+        assert!((a >= e));
+        assert!((a <= e));
     }
 
     // ─────────────────────────────────────────────────────────────────────────────

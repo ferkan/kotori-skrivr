@@ -319,8 +319,8 @@ mod tests {
 
         let mut prose_galley = None;
         let mut mixed_galley = None;
-        let _ = ctx.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let _ = ctx.run_ui(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show_inside(ctx, |ui| {
                 prose_galley = Some(ui.fonts_mut(|fonts| fonts.layout_job(prose_job.clone())));
                 mixed_galley = Some(ui.fonts_mut(|fonts| fonts.layout_job(mixed_job.clone())));
             });

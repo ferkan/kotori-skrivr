@@ -764,8 +764,8 @@ fn extract_callout_info(
 
     // Check for collapsed marker right after the closing bracket
     let after_bracket = &trimmed[close_bracket + 1..];
-    let (collapsed, rest) = if after_bracket.starts_with('-') {
-        (true, after_bracket[1..].trim_start())
+    let (collapsed, rest) = if let Some(after_marker) = after_bracket.strip_prefix('-') {
+        (true, after_marker.trim_start())
     } else {
         (false, after_bracket.trim_start())
     };

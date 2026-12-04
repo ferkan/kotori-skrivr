@@ -580,7 +580,7 @@ impl<'a> EditorWidget<'a> {
 
             // Clone the editor for use outside the closure
             // (We'll put it back after modifications)
-            let editor_clone = std::mem::replace(editor, FerriteEditor::new());
+            let editor_clone = std::mem::take(editor);
 
             (editor_clone, needs_sync, hash)
         });
@@ -921,8 +921,6 @@ impl<'a> EditorWidget<'a> {
         // after a mismatch check — fixes spurious per-frame re-sync).
         let new_content_hash = if changed {
             compute_content_hash(&self.tab.content)
-        } else if needs_content_sync {
-            content_hash
         } else {
             content_hash
         };

@@ -491,8 +491,8 @@ mod tests {
 
         let mut covered: Vec<bool> = vec![false; text.len()];
         for c in &cs {
-            for i in c.byte_start..c.byte_end {
-                covered[i] = true;
+            for flag in &mut covered[c.byte_start..c.byte_end] {
+                *flag = true;
             }
         }
         assert!(

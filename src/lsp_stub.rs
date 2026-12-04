@@ -48,7 +48,9 @@ pub mod state {
     }
 
     #[derive(Debug, Clone, PartialEq, Eq)]
+    #[derive(Default)]
     pub enum ServerStatus {
+        #[default]
         Disconnected,
         Starting,
         Initializing,
@@ -56,11 +58,7 @@ pub mod state {
         Error(String),
     }
 
-    impl Default for ServerStatus {
-        fn default() -> Self {
-            Self::Disconnected
-        }
-    }
+    
 
     impl ServerStatus {
         pub fn short_label(&self) -> String {

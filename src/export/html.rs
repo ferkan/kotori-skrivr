@@ -136,7 +136,7 @@ impl SyntaxHighlighterAdapter for FerriteHtmlHighlighter<'_> {
             .find_syntax_for_language(lang)
             .unwrap_or_else(|| hi.syntax_set().find_syntax_plain_text());
         let mut hl = HighlightLines::new(syntax, theme);
-        let bg = theme.settings.background.unwrap_or_else(|| SyntectColor {
+        let bg = theme.settings.background.unwrap_or(SyntectColor {
             r: 255,
             g: 255,
             b: 255,
@@ -151,7 +151,7 @@ impl SyntaxHighlighterAdapter for FerriteHtmlHighlighter<'_> {
                         IncludeBackground::IfDifferent(bg),
                         &mut line_html,
                     )
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+                    .map_err(io::Error::other)?;
                     output.write_all(line_html.as_bytes())?;
                 }
                 Err(_) => {
@@ -171,7 +171,7 @@ impl SyntaxHighlighterAdapter for FerriteHtmlHighlighter<'_> {
     ) -> io::Result<()> {
         let hi = get_highlighter();
         let theme = hi.get_theme_by_name_or_mode(self.theme_name, self.dark_mode);
-        let colour = theme.settings.background.unwrap_or_else(|| SyntectColor {
+        let colour = theme.settings.background.unwrap_or(SyntectColor {
             r: 255,
             g: 255,
             b: 255,
@@ -829,9 +829,7 @@ pub fn generate_html_document_export(
 
     let indent_css = generate_paragraph_indent_css(paragraph_indent);
     let custom = options
-        .custom_css
-        .as_ref()
-        .map(|s| s.as_str())
+        .custom_css.as_deref()
         .unwrap_or("");
 
     let doc_title = title.unwrap_or("Exported Document");

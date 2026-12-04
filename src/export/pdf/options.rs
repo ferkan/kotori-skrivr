@@ -129,8 +129,10 @@ impl Default for PdfMargins {
 /// Named margin preset used by the export dialog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum PdfMarginPreset {
     Narrow,
+    #[default]
     Comfortable,
     Wide,
     Custom,
@@ -165,11 +167,6 @@ impl PdfMarginPreset {
     }
 }
 
-impl Default for PdfMarginPreset {
-    fn default() -> Self {
-        Self::Comfortable
-    }
-}
 
 /// Persisted PDF export options. Wired into `Settings` and surfaced through
 /// the export dialog.

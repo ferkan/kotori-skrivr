@@ -449,9 +449,7 @@ fn compute_edge_endpoints(
             let to_center_x = to_rect.center().x;
             let vertically_forward = to_rect.top() >= from_rect.bottom() - 1.0;
 
-            let start_x = if vertically_forward {
-                from_center_x
-            } else if (to_center_x - from_center_x).abs() < 10.0 {
+            let start_x = if vertically_forward || (to_center_x - from_center_x).abs() < 10.0 {
                 from_center_x
             } else if to_center_x < from_center_x {
                 from_rect.center().x - from_rect.width() * 0.25
@@ -459,11 +457,7 @@ fn compute_edge_endpoints(
                 from_rect.center().x + from_rect.width() * 0.25
             };
 
-            let end_x = if vertically_forward {
-                to_center_x
-            } else {
-                to_center_x
-            };
+            let end_x = to_center_x;
 
             (
                 Pos2::new(start_x, from_rect.bottom()),
@@ -475,9 +469,7 @@ fn compute_edge_endpoints(
             let to_center_x = to_rect.center().x;
             let vertically_forward = to_rect.bottom() <= from_rect.top() + 1.0;
 
-            let start_x = if vertically_forward {
-                from_center_x
-            } else if (to_center_x - from_center_x).abs() < 10.0 {
+            let start_x = if vertically_forward || (to_center_x - from_center_x).abs() < 10.0 {
                 from_center_x
             } else if to_center_x < from_center_x {
                 from_rect.center().x - from_rect.width() * 0.25
@@ -485,11 +477,7 @@ fn compute_edge_endpoints(
                 from_rect.center().x + from_rect.width() * 0.25
             };
 
-            let end_x = if vertically_forward {
-                to_center_x
-            } else {
-                to_center_x
-            };
+            let end_x = to_center_x;
 
             (
                 Pos2::new(start_x, from_rect.top()),
@@ -844,12 +832,10 @@ fn try_inner_back_edge_tight_loop(
             } else {
                 Pos2::new(to_rect.left(), entry_y)
             };
-            let waypoints = vec![
-                start,
+            let waypoints = [start,
                 Pos2::new(loop_x, from_rect.top()),
                 Pos2::new(loop_x, entry_y),
-                end,
-            ];
+                end];
             let segments: Vec<(Pos2, Pos2)> = waypoints.windows(2).map(|w| (w[0], w[1])).collect();
             if path_intersects_any(&segments, obstacles) {
                 None

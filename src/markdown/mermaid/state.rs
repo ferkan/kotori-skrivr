@@ -69,8 +69,10 @@ impl State {
 
 /// The kind of transition based on hierarchy relationship.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Default)]
 pub enum TransitionKind {
     /// Both source and target are in the same scope
+    #[default]
     Internal,
     /// Transition enters a composite state from outside
     Enter,
@@ -80,11 +82,6 @@ pub enum TransitionKind {
     CrossHierarchy,
 }
 
-impl Default for TransitionKind {
-    fn default() -> Self {
-        Self::Internal
-    }
-}
 
 /// A transition between states.
 #[derive(Debug, Clone)]
@@ -414,8 +411,8 @@ fn parse_state_diagram_block(
         }
 
         // Parse simple state definition
-        if line.starts_with("state ") {
-            let rest_line = line[6..].trim();
+        if let Some(rest_line) = line.strip_prefix("state ") {
+            let rest_line = rest_line.trim();
             let (rest_line, stereo) = strip_fork_join_suffix(rest_line);
             if let Some(as_pos) = rest_line.find(" as ") {
                 let mut label = rest_line[..as_pos].trim().trim_matches('"').to_string();
@@ -699,7 +696,7 @@ pub fn render_state_diagram(ui: &mut Ui, diagram: &StateDiagram, dark_mode: bool
             let layer_states: Vec<String> = remaining
                 .iter()
                 .filter(|id| {
-                    incoming.get(*id).map_or(true, |inc| {
+                    incoming.get(*id).is_none_or(|inc| {
                         inc.iter().all(|from| state_layer.contains_key(from))
                     })
                 })
@@ -807,7 +804,7 @@ pub fn render_state_diagram(ui: &mut Ui, diagram: &StateDiagram, dark_mode: bool
     ) {
         for child in children {
             if let Some(layout) = layouts.get_mut(&child.id) {
-                layout.center = layout.center + offset;
+                layout.center += offset;
                 layout.bounds = Rect::from_center_size(layout.center, layout.size);
             }
             reposition_children(&child.children, offset, layouts);

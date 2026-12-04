@@ -616,8 +616,8 @@ impl FerriteApp {
                 // For quotes, check context to avoid unwanted auto-close
                 // Don't auto-close if the character before the opener is alphanumeric
                 // (e.g., don't auto-close after typing can't -> can't')
-                if matches!(opener, '"' | '\'' | '`') {
-                    if cursor_char_pos >= 2 {
+                if matches!(opener, '"' | '\'' | '`')
+                    && cursor_char_pos >= 2 {
                         let prev_prev_byte = char_to_byte(&tab.content, cursor_char_pos - 2);
                         let prev_char = tab.content[prev_prev_byte..prev_char_byte].chars().next();
                         if let Some(c) = prev_char {
@@ -626,7 +626,6 @@ impl FerriteApp {
                             }
                         }
                     }
-                }
 
                 // Insert the closing bracket at cursor position
                 tab.content.insert(cursor_byte, closer);

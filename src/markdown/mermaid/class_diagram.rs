@@ -76,13 +76,13 @@ pub fn parse_class_diagram(source: &str) -> Result<ClassDiagram, String> {
         }
 
         // Check for class definition start: class ClassName { or class ClassName
-        if line.starts_with("class ") {
+        if let Some(class_rest) = line.strip_prefix("class ") {
             // Save previous class if any
             if let Some(c) = current_class.take() {
                 classes.push(c);
             }
 
-            let rest = line[6..].trim();
+            let rest = class_rest.trim();
             let (name, stereotype) = if rest.contains("~") {
                 // class Animal~T~ for generics
                 let parts: Vec<&str> = rest.splitn(2, '~').collect();
@@ -175,14 +175,14 @@ fn parse_class_member(line: &str) -> Option<ClassMember> {
         return None;
     }
 
-    let (visibility, rest) = if line.starts_with('+') {
-        (Visibility::Public, &line[1..])
-    } else if line.starts_with('-') {
-        (Visibility::Private, &line[1..])
-    } else if line.starts_with('#') {
-        (Visibility::Protected, &line[1..])
-    } else if line.starts_with('~') {
-        (Visibility::Package, &line[1..])
+    let (visibility, rest) = if let Some(r) = line.strip_prefix('+') {
+        (Visibility::Public, r)
+    } else if let Some(r) = line.strip_prefix('-') {
+        (Visibility::Private, r)
+    } else if let Some(r) = line.strip_prefix('#') {
+        (Visibility::Protected, r)
+    } else if let Some(r) = line.strip_prefix('~') {
+        (Visibility::Package, r)
     } else {
         (Visibility::Public, line)
     };
@@ -262,7 +262,7 @@ fn parse_class_relation(line: &str) -> Option<ClassRelation> {
 
                 // Extract label if present (between quotes after relation)
                 let label = if parts[1].contains(':') {
-                    Some(parts[1].split(':').last()?.trim().to_string())
+                    Some(parts[1].split(':').next_back()?.trim().to_string())
                 } else {
                     None
                 };

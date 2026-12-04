@@ -1820,7 +1820,6 @@ mod tests {
         }
 
         let d = layout.nodes.get("D").unwrap();
-        let e = layout.nodes.get("E").unwrap();
         let f = layout.nodes.get("F").unwrap();
         let c = layout.nodes.get("C").unwrap();
 

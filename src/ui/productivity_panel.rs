@@ -98,6 +98,7 @@ impl Task {
     /// let t = Task { completed: false, text: "Buy milk".into(), priority: 0 };
     /// assert_eq!(t.to_markdown(), "- [ ] Buy milk");
     /// ```
+    #[cfg(test)]
     pub fn to_markdown(&self) -> String {
         let checkbox = if self.completed { "- [x]" } else { "- [ ]" };
         let priority = match self.priority {
@@ -1006,7 +1007,7 @@ impl ProductivityPanel {
                                 [ui.available_width(), 26.0],
                                 Button::new(Self::pomodoro_button_label(
                                     STOP,
-                                    &t!("productivity.pomodoro.stop").to_string(),
+                                    &t!("productivity.pomodoro.stop"),
                                     danger_color,
                                 )),
                             )
@@ -1034,7 +1035,7 @@ impl ProductivityPanel {
                                 [half_w, 26.0],
                                 Button::new(Self::pomodoro_button_label(
                                     PLAY,
-                                    &t!("productivity.pomodoro.start_work").to_string(),
+                                    &t!("productivity.pomodoro.start_work"),
                                     accent_color,
                                 )),
                             )
@@ -1047,7 +1048,7 @@ impl ProductivityPanel {
                                 [half_w, 26.0],
                                 Button::new(Self::pomodoro_button_label(
                                     COFFEE,
-                                    &t!("productivity.pomodoro.start_break").to_string(),
+                                    &t!("productivity.pomodoro.start_break"),
                                     success_color,
                                 )),
                             )

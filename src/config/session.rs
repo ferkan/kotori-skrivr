@@ -433,6 +433,7 @@ impl RecoveryContent {
 
 /// Result of attempting to restore a session
 #[derive(Debug, Clone)]
+#[derive(Default)]
 pub struct SessionRestoreResult {
     /// The session state (if found)
     pub session: Option<SessionState>,
@@ -456,17 +457,6 @@ pub struct SessionRestoreResult {
     pub missing_file_tabs: Vec<usize>,
 }
 
-impl Default for SessionRestoreResult {
-    fn default() -> Self {
-        Self {
-            session: None,
-            is_crash_recovery: false,
-            recovered_content: HashMap::new(),
-            conflicted_tabs: Vec::new(),
-            missing_file_tabs: Vec::new(),
-        }
-    }
-}
 
 impl SessionRestoreResult {
     /// Check if there's anything to restore
@@ -1762,7 +1752,7 @@ mod tests {
         assert_eq!(loaded.tabs[0].tab_id, 1);
         assert_eq!(loaded.tabs[0].path, Some(PathBuf::from("/test/file.md")));
         assert_eq!(loaded.tabs[0].view_mode, ViewMode::Rendered);
-        assert_eq!(loaded.tabs[0].has_unsaved_content, true);
+        assert!(loaded.tabs[0].has_unsaved_content);
     }
 
     #[test]

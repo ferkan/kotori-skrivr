@@ -473,7 +473,7 @@ pub fn move_cursor_up_visual(buffer: &TextBuffer, cursor: &mut Cursor, view: &Vi
         }
 
         // Estimate characters per visual row
-        let chars_per_row = (line_len + visual_rows - 1) / visual_rows;
+        let chars_per_row = line_len.div_ceil(visual_rows);
         let current_visual_row = cursor.column / chars_per_row.max(1);
 
         if current_visual_row > 0 {
@@ -490,7 +490,7 @@ pub fn move_cursor_up_visual(buffer: &TextBuffer, cursor: &mut Cursor, view: &Vi
 
                 if prev_visual_rows > 1 {
                     // Move to the last visual row of previous line
-                    let chars_per_row = (prev_line_len + prev_visual_rows - 1) / prev_visual_rows;
+                    let chars_per_row = prev_line_len.div_ceil(prev_visual_rows);
                     let last_row_start = (prev_visual_rows - 1) * chars_per_row;
                     cursor.column = (last_row_start + (cursor.column % chars_per_row.max(1)))
                         .min(prev_line_len);
@@ -526,7 +526,7 @@ pub fn move_cursor_down_visual(buffer: &TextBuffer, cursor: &mut Cursor, view: &
         move_cursor_down(buffer, cursor);
     } else {
         // Estimate which visual row we're on
-        let chars_per_row = (line_len + visual_rows - 1) / visual_rows;
+        let chars_per_row = line_len.div_ceil(visual_rows);
         let current_visual_row = cursor.column / chars_per_row.max(1);
 
         if current_visual_row < visual_rows - 1 {
@@ -565,12 +565,12 @@ fn move_cursor_word_left(buffer: &TextBuffer, cursor: &mut Cursor) {
 
         // Skip whitespace going backward
         let mut col = cursor.column.min(chars.len());
-        while col > 0 && chars.get(col - 1).map_or(false, |c| c.is_whitespace()) {
+        while col > 0 && chars.get(col - 1).is_some_and(|c| c.is_whitespace()) {
             col -= 1;
         }
 
         // Skip non-whitespace going backward (the word)
-        while col > 0 && chars.get(col - 1).map_or(false, |c| !c.is_whitespace()) {
+        while col > 0 && chars.get(col - 1).is_some_and(|c| !c.is_whitespace()) {
             col -= 1;
         }
 

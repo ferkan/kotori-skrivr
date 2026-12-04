@@ -14,9 +14,6 @@ pub const PHOSPHOR_FONT_FAMILY: &str = "phosphor";
 /// Named egui font family for the bundled Skrivr editor icons.
 pub const SKRIVR_FONT_FAMILY: &str = "skrivr-icons";
 
-/// Default ribbon/toolbar icon size in points.
-pub const RIBBON_ICON_SIZE: f32 = 16.0;
-
 /// Build a [`FontId`] for rendering a Phosphor icon glyph.
 pub fn phosphor_font(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(PHOSPHOR_FONT_FAMILY.into()))
@@ -30,14 +27,6 @@ pub fn phosphor_rich_text(icon: &str, size: f32) -> RichText {
 /// Build a [`FontId`] for rendering a Skrivr icon glyph.
 pub fn skrivr_font(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(SKRIVR_FONT_FAMILY.into()))
-}
-
-/// Build [`RichText`] for a Skrivr icon at the given size.
-///
-/// Glyphs are fitted to a uniform em square, so unlike the Phosphor set they
-/// need no per-icon size nudging to sit evenly in square button slots.
-pub fn skrivr_rich_text(icon: &str, size: f32) -> RichText {
-    RichText::new(icon).font(skrivr_font(size))
 }
 
 /// Default icon PNG embedded at compile time (256x256 for good quality)

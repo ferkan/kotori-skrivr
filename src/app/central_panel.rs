@@ -457,11 +457,10 @@ impl FerriteApp {
                             }
                         }
                     }
-                    if tab_response.hovered() {
-                        if let Some(_) = egui::DragAndDrop::payload::<usize>(ui.ctx()) {
+                    if tab_response.hovered()
+                        && egui::DragAndDrop::payload::<usize>(ui.ctx()).is_some() {
                             is_drop_target = true;
                         }
-                    }
 
                     // Draw tab background
                     if is_drop_target {

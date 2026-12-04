@@ -163,13 +163,14 @@ impl TerminalPty {
     }
 
     /// Get the process ID of the child process.
+    #[cfg(target_os = "windows")]
     pub fn pid(&self) -> u32 {
         self.child.process_id().unwrap_or(0)
     }
 
     /// Build the shell command for the specified shell type.
     fn build_shell_command(
-        shell_type: ShellType,
+        #[cfg_attr(not(windows), allow(unused_variables))] shell_type: ShellType,
         working_dir: Option<std::path::PathBuf>,
     ) -> CommandBuilder {
         #[cfg(windows)]

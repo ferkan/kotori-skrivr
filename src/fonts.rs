@@ -909,7 +909,7 @@ pub fn list_system_fonts() -> &'static [String] {
         }
 
         let mut sorted: Vec<String> = families.into_iter().collect();
-        sorted.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()));
+        sorted.sort_by_key(|a| a.to_lowercase());
 
         info!("Found {} system font families", sorted.len());
         sorted
@@ -2614,7 +2614,6 @@ pub fn create_font_definitions_with_cjk_spec(
 /// * `cjk_preference` - CJK font preference for regional glyph variants
 /// * `load_cjk` - Whether to load CJK fonts immediately (false for lazy loading)
 /// * `complex_script_preferences` - Optional per-script font preferences
-
 pub fn create_font_definitions_with_settings(
     custom_font: Option<&str>,
     cjk_preference: CjkFontPreference,

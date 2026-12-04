@@ -77,10 +77,10 @@ pub fn parse_frontmatter(source: &str) -> (Option<MermaidFrontmatter>, &str) {
     let after_opening = after_dashes.trim_start_matches([' ', '\t']);
 
     // Must have a newline after opening ---
-    let (newline_len, after_newline) = if after_opening.starts_with("\r\n") {
-        (2, &after_opening[2..])
-    } else if after_opening.starts_with('\n') {
-        (1, &after_opening[1..])
+    let (newline_len, after_newline) = if let Some(r) = after_opening.strip_prefix("\r\n") {
+        (2, r)
+    } else if let Some(r) = after_opening.strip_prefix('\n') {
+        (1, r)
     } else {
         // No newline after opening ---, invalid frontmatter
         return (None, source);
@@ -124,10 +124,10 @@ pub fn parse_frontmatter(source: &str) -> (Option<MermaidFrontmatter>, &str) {
     let after_closing = after_closing.trim_start_matches([' ', '\t']);
 
     // Skip the newline after closing ---
-    let diagram_source = if after_closing.starts_with("\r\n") {
-        &after_closing[2..]
-    } else if after_closing.starts_with('\n') {
-        &after_closing[1..]
+    let diagram_source = if let Some(r) = after_closing.strip_prefix("\r\n") {
+        r
+    } else if let Some(r) = after_closing.strip_prefix('\n') {
+        r
     } else {
         after_closing
     };
@@ -201,7 +201,7 @@ mod tests {
     #[test]
     fn test_frontmatter_config_only() {
         let source = "---\nconfig:\n  theme: forest\n---\nsequenceDiagram\n  A->>B: Hello";
-        let (fm, remaining) = parse_frontmatter(source);
+        let (fm, _) = parse_frontmatter(source);
 
         assert!(fm.is_some());
         let fm = fm.unwrap();

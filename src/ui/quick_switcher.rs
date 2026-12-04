@@ -749,7 +749,7 @@ mod tests {
 
         let box_path = PathBuf::from("test_md/test_box_drawing.md");
         let root = PathBuf::from(".");
-        let results = switcher.filter_files(&[], &[box_path.clone()], &root);
+        let results = switcher.filter_files(&[], std::slice::from_ref(&box_path), &root);
 
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].path, box_path);
@@ -759,7 +759,7 @@ mod tests {
     fn test_search_paths_merges_without_duplicates() {
         let a = PathBuf::from("a.md");
         let b = PathBuf::from("b.md");
-        let paths = QuickSwitcher::search_paths(&[a.clone(), b.clone()], &[a.clone()]);
+        let paths = QuickSwitcher::search_paths(&[a.clone(), b.clone()], std::slice::from_ref(&a));
         assert_eq!(paths.len(), 2);
     }
 }

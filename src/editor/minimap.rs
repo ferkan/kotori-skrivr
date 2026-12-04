@@ -190,7 +190,7 @@ impl<'a> Minimap<'a> {
             .theme_colors
             .as_ref()
             .map(|c| c.editor.heading)
-            .unwrap_or_else(|| crate::theme::accent::default_accent());
+            .unwrap_or_else(crate::theme::accent::default_accent);
         let colors = MinimapColors::new(is_dark, ferrite_accent);
 
         // Calculate minimap dimensions
@@ -715,7 +715,7 @@ impl<'a> SemanticMinimap<'a> {
             .theme_colors
             .as_ref()
             .map(|c| c.editor.heading)
-            .unwrap_or_else(|| crate::theme::accent::default_accent());
+            .unwrap_or_else(crate::theme::accent::default_accent);
         let colors = SemanticMinimapColors::new(is_dark, ferrite_accent);
 
         // Get available space

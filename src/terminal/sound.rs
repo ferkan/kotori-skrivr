@@ -47,7 +47,7 @@ fn play_sound_file(path: &str) -> bool {
     #[cfg(target_os = "macos")]
     {
         let result = std::process::Command::new("afplay").arg(path).spawn();
-        return result.is_ok();
+        result.is_ok()
     }
 
     #[cfg(target_os = "linux")]

@@ -1,0 +1,8 @@
+# Clippy configuration. See https://doc.rust-lang.org/clippy/lint_configuration.html
+#
+# egui immediate-mode rendering functions take many borrowed pieces of frame
+# state (ui, painter, rects, theme colours, fonts). Bundling them into parameter
+# structs is a design change, not a lint fix. The threshold is pinned at the
+# current maximum so no signature can grow past it; lower it as functions are
+# reshaped.
+too-many-arguments-threshold = 15

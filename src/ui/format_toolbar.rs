@@ -50,7 +50,7 @@ use rust_i18n::t;
 pub const TOOLBAR_HEIGHT: f32 = 41.0;
 
 /// Footprint of a toolbar control. Comfortably past the 24 px WCAG 2.2 floor
-/// (`a11y::MIN_TARGET_SIZE`), and sized to hold a 20 px glyph with the same
+/// (the 24 px minimum target size), and sized to hold a 20 px glyph with the same
 /// 13 px of surrounding air a 28 px button gave a 15 px one.
 const BUTTON_SIZE: f32 = 33.0;
 
@@ -263,7 +263,7 @@ impl FormatToolbar {
             "toolbar_save_dropdown",
             FLOPPY_DISK,
             IconGlyphFont::Phosphor,
-            &t!("menu.file.save").to_string(),
+            &t!("menu.file.save"),
             true,
             colors,
             |ui| {
@@ -291,7 +291,7 @@ impl FormatToolbar {
             if file_icon_button(
                 &mut button_ui,
                 SPARKLE,
-                &t!("ribbon.format_document").to_string(),
+                &t!("ribbon.format_document"),
                 has_editor,
                 colors,
             )
@@ -303,7 +303,7 @@ impl FormatToolbar {
             if file_icon_button(
                 &mut button_ui,
                 CHECK,
-                &t!("ribbon.validate_syntax").to_string(),
+                &t!("ribbon.validate_syntax"),
                 has_editor,
                 colors,
             )
@@ -422,7 +422,7 @@ impl FormatToolbar {
                 // glyph fills most of its em, so parity would leave the H
                 // looking like the runt of the strip.
                 heading_label_font(),
-                &t!("format_toolbar.heading_menu_tooltip").to_string(),
+                &t!("format_toolbar.heading_menu_tooltip"),
                 has_editor,
                 // The trigger carries the caret's current heading level, so it
                 // is a state readout as much as a control — it stays lit when
@@ -540,9 +540,9 @@ impl FormatToolbar {
             menu_text_button(
                 &mut button_ui,
                 "format_bar_mermaid_dropdown",
-                &t!("format_toolbar.mermaid_menu").to_string(),
+                &t!("format_toolbar.mermaid_menu"),
                 mermaid_label_font,
-                &t!("format_toolbar.mermaid_entry_tooltip").to_string(),
+                &t!("format_toolbar.mermaid_entry_tooltip"),
                 has_editor,
                 false,
                 colors,
@@ -586,7 +586,7 @@ impl FormatToolbar {
                     "toolbar_export_dropdown",
                     EXPORT,
                     IconGlyphFont::Phosphor,
-                    &t!("ribbon.export_pdf").to_string(),
+                    &t!("ribbon.export_pdf"),
                     true,
                     colors,
                     |ui| {

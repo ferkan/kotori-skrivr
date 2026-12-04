@@ -790,10 +790,7 @@ impl FerriteApp {
         }
 
         // If the tab wasn't recorded yet (e.g. second tab opened same file), record it
-        if !self.lsp_tab_server.contains_key(&tab_id) {
-            self.lsp_tab_server
-                .insert(tab_id, (norm_path.clone(), server_key.clone()));
-        }
+        self.lsp_tab_server.entry(tab_id).or_insert_with(|| (norm_path.clone(), server_key.clone()));
 
         // Check if the tab was edited since our last sync.
         let current_edit_time = tab.last_edit_time;
@@ -2122,8 +2119,8 @@ fn resolve_wikilink_target(
         if !candidates.is_empty() {
             // Tie-breaking: prefer same folder, then shortest path
             candidates.sort_by(|a, b| {
-                let a_same_dir = current_dir.map_or(false, |d| a.parent() == Some(d));
-                let b_same_dir = current_dir.map_or(false, |d| b.parent() == Some(d));
+                let a_same_dir = current_dir.is_some_and(|d| a.parent() == Some(d));
+                let b_same_dir = current_dir.is_some_and(|d| b.parent() == Some(d));
                 // Same-folder first
                 b_same_dir.cmp(&a_same_dir).then_with(|| {
                     // Shorter path wins

@@ -235,7 +235,7 @@ impl DocumentStats {
 
             // Check for headings
             if let Some(level) = Self::parse_heading_level(trimmed) {
-                if level >= 1 && level <= 6 {
+                if (1..=6).contains(&level) {
                     self.headings_by_level[(level - 1) as usize] += 1;
                     self.heading_count += 1;
                 }
@@ -320,16 +320,15 @@ impl DocumentStats {
         }
 
         // Ordered: starts with digit(s) followed by . or ) and space
-        if let Some(dot_pos) = trimmed.find(|c| c == '.' || c == ')') {
+        if let Some(dot_pos) = trimmed.find(['.', ')']) {
             if dot_pos > 0 && dot_pos < 10 {
                 // reasonable limit
                 let prefix = &trimmed[..dot_pos];
-                if prefix.chars().all(|c| c.is_ascii_digit()) {
-                    if trimmed.len() > dot_pos + 1 {
+                if prefix.chars().all(|c| c.is_ascii_digit())
+                    && trimmed.len() > dot_pos + 1 {
                         let after = trimmed.chars().nth(dot_pos + 1).unwrap();
                         return after == ' ';
                     }
-                }
             }
         }
 
@@ -563,7 +562,7 @@ mod tests {
     #[test]
     fn test_stats_clone() {
         let stats = TextStats::from_text("Hello World");
-        let cloned = stats.clone();
+        let cloned = stats;
         assert_eq!(stats, cloned);
     }
 
@@ -743,13 +742,13 @@ graph LR
     #[test]
     fn test_doc_stats_reading_time() {
         // 500 words at 250 WPM = 2 minutes
-        let words: Vec<&str> = std::iter::repeat("word").take(500).collect();
+        let words: Vec<&str> = std::iter::repeat_n("word", 500).collect();
         let text = words.join(" ");
         let stats = DocumentStats::from_text(&text);
         assert_eq!(stats.reading_time_minutes, 2);
 
         // 100 words at 250 WPM = 0.4 minutes, rounded up to 1
-        let words: Vec<&str> = std::iter::repeat("word").take(100).collect();
+        let words: Vec<&str> = std::iter::repeat_n("word", 100).collect();
         let text = words.join(" ");
         let stats = DocumentStats::from_text(&text);
         assert_eq!(stats.reading_time_minutes, 1);

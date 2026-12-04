@@ -11,6 +11,3 @@
 
 /// User-visible product name.
 pub const APP_NAME: &str = "Kotori Skrivr";
-
-/// Upstream project this is forked from, for attribution in about/credits.
-pub const UPSTREAM_NAME: &str = "Ferrite";

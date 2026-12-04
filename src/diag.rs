@@ -58,7 +58,7 @@ pub fn trace(step: &str) {
         let _ = f.flush();
     }
     // May run before env_logger::init — file is the source of truth.
-    let _ = log::warn!("[diag] {line}");
+    log::warn!("[diag] {line}");
 }
 
 /// Reset trace file at process start (call once from `main`).
@@ -96,7 +96,7 @@ pub fn next_frame() -> u64 {
     });
     if enabled() && n <= 10 {
         trace(&format!("UI frame {n} started"));
-    } else if enabled() && n % 60 == 0 {
+    } else if enabled() && n.is_multiple_of(60) {
         trace(&format!("UI frame {n}"));
     }
     n

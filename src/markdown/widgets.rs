@@ -142,7 +142,7 @@ impl WidgetColors {
         let accent = ui
             .ctx()
             .data(|d| d.get_temp::<Color32>(crate::markdown::markdown_accent_temp_id()))
-            .unwrap_or_else(|| crate::theme::accent::default_accent());
+            .unwrap_or_else(crate::theme::accent::default_accent);
         Self::from_theme(theme, ui.visuals(), accent)
     }
 }
@@ -950,7 +950,7 @@ fn serialize_table(
             let cells: Vec<String> = row_node
                 .children
                 .iter()
-                .map(|cell| serialize_inline_content(cell))
+                .map(serialize_inline_content)
                 .collect();
             rows.push(cells);
         }
@@ -1182,7 +1182,7 @@ pub(crate) fn map_displayed_to_raw(displayed_idx: usize, raw_text: &str) -> usiz
 
             if prev_is_space || next_is_space || !next_is_same {
                 let marker = chars[raw_pos];
-                let has_closing = chars[raw_pos + 1..].iter().any(|&c| c == marker);
+                let has_closing = chars[raw_pos + 1..].contains(&marker);
                 if has_closing {
                     raw_pos += 1;
                     continue;
@@ -4682,7 +4682,7 @@ impl<'a> RenderedLinkWidget<'a> {
 
         // Check if pointer is over this link when released
         let clicked_on_link =
-            primary_released && pointer_pos.map_or(false, |pos| link_rect.contains(pos));
+            primary_released && pointer_pos.is_some_and(|pos| link_rect.contains(pos));
 
         // Track whether we consumed a click (to prevent parent from entering edit mode)
         let mut click_consumed = false;
@@ -5807,8 +5807,8 @@ mod tests {
         let ctx = egui::Context::default();
         signal_table_force_commit(&ctx, 9);
 
-        ctx.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let _ = ctx.run_ui(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show_inside(ctx, |ui| {
                 assert!(
                     take_table_force_commit(ui, 9),
                     "first take should observe the signal"

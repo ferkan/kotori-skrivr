@@ -8,8 +8,10 @@ use unicode_width::UnicodeWidthChar;
 
 /// ANSI color representation supporting 16, 256, and true color modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Default)]
 pub enum Color {
     /// Default terminal color (foreground or background)
+    #[default]
     Default,
     /// Standard 16-color palette (0-15)
     Indexed(u8),
@@ -17,16 +19,11 @@ pub enum Color {
     Rgb(u8, u8, u8),
 }
 
-impl Default for Color {
-    fn default() -> Self {
-        Color::Default
-    }
-}
 
 impl Color {
     /// Convert to egui color with theme awareness.
     pub fn to_egui(
-        &self,
+        self,
         is_foreground: bool,
         ansi_colors: &[eframe::egui::Color32; 16],
         default_fg: eframe::egui::Color32,
@@ -40,8 +37,8 @@ impl Color {
                     eframe::egui::Color32::TRANSPARENT
                 }
             }
-            Color::Indexed(idx) => Self::indexed_to_rgb(*idx, ansi_colors),
-            Color::Rgb(r, g, b) => eframe::egui::Color32::from_rgb(*r, *g, *b),
+            Color::Indexed(idx) => Self::indexed_to_rgb(idx, ansi_colors),
+            Color::Rgb(r, g, b) => eframe::egui::Color32::from_rgb(r, g, b),
         }
     }
 

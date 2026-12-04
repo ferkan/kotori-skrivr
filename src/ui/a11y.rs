@@ -59,21 +59,3 @@ pub fn focus_ring(ui: &Ui, response: &Response, corner_radius: u8) {
         egui::StrokeKind::Inside,
     );
 }
-
-/// Minimum interactive target size, per WCAG 2.2 §2.5.8.
-///
-/// Applies to anything clickable. Controls in dense surfaces (the file tree's
-/// rows, for instance) may legitimately sit below this where raising them would
-/// change information density materially — but that should be a decision, not
-/// an accident.
-pub const MIN_TARGET_SIZE: f32 = 24.0;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn min_target_size_matches_wcag() {
-        assert_eq!(MIN_TARGET_SIZE, 24.0);
-    }
-}
