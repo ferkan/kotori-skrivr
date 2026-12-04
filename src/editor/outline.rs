@@ -148,14 +148,6 @@ impl OutlineItem {
         }
     }
 
-    /// Get the indentation level (0 for H1, 1 for H2, etc.)
-    /// Content blocks always return 0 (no indentation).
-    pub fn indent_level(&self) -> usize {
-        match self.content_type {
-            ContentType::Heading(level) => (level.saturating_sub(1)) as usize,
-            _ => 0,
-        }
-    }
 
     /// Check if this item is a heading
     pub fn is_heading(&self) -> bool {
@@ -285,20 +277,43 @@ impl DocumentOutline {
         }
     }
 
+    /// Depth of an item in the outline tree: a heading's own level, and for a
+    /// content block (code, table, quote, ...) one deeper than the heading it
+    /// sits under, so it nests inside that section.
+    ///
+    /// Content blocks carry `level == 0`. Read as a depth, 0 is shallower than
+    /// any heading, which made every code block the parent of the headings
+    /// after it and showed it as "H0".
+    pub fn depth(&self, index: usize) -> u8 {
+        let Some(item) = self.items.get(index) else {
+            return 0;
+        };
+        if item.is_heading() {
+            return item.level;
+        }
+        self.items[..index]
+            .iter()
+            .rev()
+            .find(|i| i.is_heading())
+            .map_or(1, |h| h.level + 1)
+    }
+
     /// Check if a heading should be visible based on parent collapsed state.
     pub fn is_visible(&self, index: usize) -> bool {
         if index >= self.items.len() {
             return false;
         }
 
-        let target_level = self.items[index].level;
-
         // Check all preceding items to see if any ancestor is collapsed
-        // We need to check ALL ancestors, not just the immediate parent
-        let mut check_level = target_level;
+        // We need to check ALL ancestors, not just the immediate parent.
+        // Only headings are ancestors; a content block contains nothing.
+        let mut check_level = self.depth(index);
 
         for i in (0..index).rev() {
             let item = &self.items[i];
+            if !item.is_heading() {
+                continue;
+            }
 
             // Only consider items at a higher level in the hierarchy (lower level number)
             if item.level < check_level {
@@ -319,13 +334,12 @@ impl DocumentOutline {
             return false;
         }
 
-        let current_level = self.items[index].level;
-
-        // Check if the next item exists and has a higher level (lower heading)
-        if let Some(next) = self.items.get(index + 1) {
-            return next.level > current_level;
+        if !self.items[index].is_heading() {
+            return false;
         }
-        false
+        // The next item is a child when it sits deeper: a lower heading, or a
+        // content block inside this section.
+        index + 1 < self.items.len() && self.depth(index + 1) > self.depth(index)
     }
 }
 
@@ -942,6 +956,29 @@ mod tests {
         let outline = extract_outline("");
         assert!(outline.is_empty());
         assert_eq!(outline.heading_count, 0);
+    }
+
+    /// A code block sits inside the section it appears in. It must not
+    /// parent the headings after it, and collapsing its section hides it.
+    #[test]
+    fn content_blocks_nest_under_their_section() {
+        let mut outline = extract_outline("# Top\n\n```sh\nls\n```\n\n## Next\n");
+        let titles: Vec<_> = outline.items.iter().map(|i| i.title.clone()).collect();
+        assert_eq!(titles.len(), 3, "{titles:?}");
+        let (top, code, next) = (0, 1, 2);
+        assert!(!outline.items[code].is_heading());
+
+        assert_eq!(outline.depth(code), 2);
+        assert!(outline.has_children(top));
+        assert!(!outline.has_children(code));
+
+        outline.items[code].collapsed = true;
+        assert!(outline.is_visible(next), "a code block must not hide the next heading");
+
+        outline.items[code].collapsed = false;
+        outline.items[top].collapsed = true;
+        assert!(!outline.is_visible(code));
+        assert!(!outline.is_visible(next));
     }
 
     #[test]

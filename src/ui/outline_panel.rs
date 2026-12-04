@@ -501,6 +501,7 @@ impl OutlinePanel {
                                                     let response = self.render_outline_item(
                                                         ui,
                                                         item,
+                                                        outline.depth(index),
                                                         is_current,
                                                         has_children,
                                                         text_color,
@@ -1142,6 +1143,7 @@ impl OutlinePanel {
         &self,
         ui: &mut Ui,
         item: &OutlineItem,
+        depth: u8,
         is_current: bool,
         has_children: bool,
         text_color: Color32,
@@ -1151,7 +1153,7 @@ impl OutlinePanel {
         is_dark: bool,
         ui_accent: Color32,
     ) -> Response {
-        let indent = item.indent_level() as f32 * INDENT_PER_LEVEL;
+        let indent = depth.saturating_sub(1) as f32 * INDENT_PER_LEVEL;
 
         // Reserve space for the item
         let (rect, response) =
@@ -1184,8 +1186,13 @@ impl OutlinePanel {
             );
         }
 
-        // Level indicator (H1, H2, etc.)
-        let level_text = format!("H{}", item.level);
+        // Level indicator (H1, H2, etc.); a content block has no level, and
+        // its title already names what it is.
+        let level_text = if item.is_heading() {
+            format!("H{}", item.level)
+        } else {
+            String::new()
+        };
         let level_color = heading_level_color(item.level, is_dark, ui_accent);
 
         let level_pos = egui::pos2(
