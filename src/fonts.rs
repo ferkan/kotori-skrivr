@@ -2916,6 +2916,16 @@ pub fn create_font_definitions_with_settings(
 /// Register the Phosphor icon font for ribbon/toolbar glyphs.
 fn register_phosphor_icon_font(fonts: &mut FontDefinitions) {
     egui_phosphor::add_to_fonts(fonts, egui_phosphor::Variant::Regular);
+    // `add_to_fonts` only appends Phosphor to the default Proportional
+    // family. Chrome labels that mix an icon with text also use the named
+    // families (Inter Bold for the active tab, section headings, ...), and
+    // without the fallback the icon codepoint drew as a stray glyph ("ÿ",
+    // "^", "□") whenever the text was bold.
+    for (family, chain) in fonts.families.iter_mut() {
+        if matches!(family, FontFamily::Name(_)) && !chain.iter().any(|f| f == FONT_PHOSPHOR) {
+            chain.push(FONT_PHOSPHOR.to_owned());
+        }
+    }
     fonts
         .families
         .entry(FontFamily::Name(FONT_PHOSPHOR.into()))
@@ -3469,6 +3479,46 @@ pub fn styled_font_id(size: f32, bold: bool, italic: bool, editor_font: &EditorF
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A chrome label is often an icon codepoint followed by text, set in
+    /// whichever named family the label's weight needs. In every such family
+    /// the first font that can draw an icon codepoint must be Phosphor;
+    /// otherwise the icon draws as whatever that earlier font has there
+    /// (Inter maps stylistic alternates into the same range: the gear drew as
+    /// "ÿ" and info as "^"; see `tools/uifont/strip_pua.py`).
+    #[test]
+    fn icon_codepoints_resolve_to_phosphor_in_every_text_family() {
+        let covers = |data: &FontData, c: char| {
+            font_kit::handle::Handle::from_memory(std::sync::Arc::new(data.font.to_vec()), 0)
+                .load()
+                .ok()
+                .and_then(|f| f.glyph_for_char(c))
+                .is_some_and(|g| g != 0)
+        };
+        let icons = [egui_phosphor::regular::GEAR, egui_phosphor::regular::INFO, egui_phosphor::regular::LINK];
+        let spec = CjkLoadSpec::default();
+        for fonts in [
+            create_font_definitions(),
+            create_font_definitions_with_cjk_spec(None, CjkFontPreference::Auto, &spec, None),
+        ] {
+            for (family, chain) in &fonts.families {
+                let FontFamily::Name(name) = family else { continue };
+                if name.as_ref() == FONT_SKRIVR_ICONS {
+                    continue;
+                }
+                for icon in icons {
+                    let c = icon.chars().next().unwrap_or_default();
+                    let first = chain.iter().find(|f| fonts.font_data.get(*f).is_some_and(|d| covers(d, c)));
+                    assert_eq!(
+                        first.map(String::as_str),
+                        Some(FONT_PHOSPHOR),
+                        "in font family {name}, U+{:04X} resolves to {first:?}, not Phosphor",
+                        c as u32
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn test_create_font_definitions() {
