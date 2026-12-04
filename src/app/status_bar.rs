@@ -529,7 +529,7 @@ impl FerriteApp {
                 let right_response = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let help_response = ui
                         .add(egui::Button::new("?"))
-                        .on_hover_text(t!("tooltip.about_help").to_string());
+                        .on_hover_text(t!("tooltip.about_help", key = self.state.settings.keyboard_shortcuts.get(crate::config::ShortcutCommand::OpenAbout).display_string()).to_string());
                     if help_response.clicked() {
                         self.state.toggle_about();
                     }

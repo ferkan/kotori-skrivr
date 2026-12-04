@@ -1726,7 +1726,15 @@ impl FerriteApp {
                                                 sync_scroll_enabled,
                                                 self.state.settings.sync_scroll_bidirectional,
                                                 &t!("settings.preview.split_sync_scroll"),
-                                                &t!("settings.preview.split_sync_scroll_tooltip"),
+                                                &t!(
+                                                    "settings.preview.split_sync_scroll_tooltip",
+                                                    key = self
+                                                        .state
+                                                        .settings
+                                                        .keyboard_shortcuts
+                                                        .get(crate::config::ShortcutCommand::ToggleViewMode)
+                                                        .display_string()
+                                                ),
                                                 &t!("settings.preview.split_sync_bidirectional"),
                                                 &t!("settings.preview.split_sync_bidirectional_tooltip"),
                                             );

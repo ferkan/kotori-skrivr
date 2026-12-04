@@ -77,8 +77,9 @@ struct Shortcut {
 
 impl Shortcut {
     fn new(keys: impl Into<String>, action_key: &'static str) -> Self {
+        let keys: String = keys.into();
         Self {
-            keys: keys.into(),
+            keys: crate::config::platform_chord(&keys),
             action_key,
         }
     }
@@ -551,7 +552,7 @@ mod tests {
     fn test_get_shortcuts_file() {
         let shortcuts = get_shortcuts(ShortcutCategory::File);
         assert!(!shortcuts.is_empty());
-        assert_eq!(shortcuts[0].keys, format!("{}+N", modifier_symbol()));
+        assert_eq!(shortcuts[0].keys, crate::config::platform_chord("Ctrl+N"));
         assert_eq!(shortcuts[0].action_key, "shortcuts.file.new");
     }
 

@@ -170,7 +170,7 @@ about:
     shortcuts: "Snarveier"
     mermaid: "Mermaid"
   description: "En rask og enkel tekstredigerer for Markdown, JSON og mer."
-  close_hint: "Trykk F1 eller Escape for å lukke"
+  close_hint: "Trykk %{key} eller Escape for å lukke"
   # Links section
   links: "Lenker"
   github_label: "GitHub:"

@@ -20,6 +20,12 @@ pub fn modifier_symbol() -> &'static str {
     }
 }
 
+/// Display string for a primary-modifier chord, e.g. `cmd_chord("Shift+O")`
+/// is "Ctrl+Shift+O" on Windows/Linux and "⇧⌘O" on macOS.
+pub fn cmd_chord(keys: &str) -> String {
+    crate::config::platform_chord(&format!("Ctrl+{}", keys))
+}
+
 /// Convert a character index to line and column (0-indexed).
 pub(crate) fn char_index_to_line_col(text: &str, char_index: usize) -> (usize, usize) {
     let mut line = 0;

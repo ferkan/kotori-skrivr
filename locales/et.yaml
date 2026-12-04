@@ -253,13 +253,13 @@ find:
   title_replace: Otsi ja asenda
   title_find: Otsi
   close_tooltip: Sulge (Escape)
-  hide_replace: Peida asendamine (Ctrl+H)
-  show_replace: Näita asendamist (Ctrl+H)
-  prev_tooltip: Eelmine (Shift+F3)
-  next_tooltip: Järgmine (F3 või sisestusklahv)
+  hide_replace: Peida asendamine (%{key})
+  show_replace: Näita asendamist (%{key})
+  prev_tooltip: Eelmine (%{prev})
+  next_tooltip: Järgmine (%{next} või sisestusklahv)
   replace_tooltip: Asenda see vaste
   replace_all_tooltip: Asenda kõik vasted
-  keyboard_hints: 'Sisestusklahv/F3: järgm • Shift+F3: eelm • Esc: sulge'
+  keyboard_hints: 'Sisestusklahv/%{next}: järgm • %{prev}: eelm • Esc: sulge'
 outline:
   panel_title: Dokument
   statistics: Statistika

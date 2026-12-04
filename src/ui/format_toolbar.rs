@@ -25,7 +25,7 @@
 //! menu buttons cut from the same cloth as the icon buttons, so the eye reads
 //! one strip of glyphs above the text rather than a row of form controls.
 
-use crate::app::modifier_symbol;
+use crate::app::cmd_chord;
 use crate::markdown::formatting::{FormattingState, MarkdownFormatCommand};
 use crate::markdown::mermaid::{mermaid_kind_menu_label, MermaidTemplateKind};
 use crate::state::FileType;
@@ -192,7 +192,7 @@ impl FormatToolbar {
         if file_icon_button(
             &mut button_ui,
             FILE_PLUS,
-            &format!("New ({}+N)", modifier_symbol()),
+            &format!("New ({})", cmd_chord("N")),
             true,
             colors,
         )
@@ -204,7 +204,7 @@ impl FormatToolbar {
         if file_icon_button(
             &mut button_ui,
             FILE_TEXT,
-            &format!("Open File ({}+O)", modifier_symbol()),
+            &format!("Open File ({})", cmd_chord("O")),
             true,
             colors,
         )
@@ -222,7 +222,7 @@ impl FormatToolbar {
         } else if file_icon_button(
             &mut button_ui,
             FOLDERS,
-            &format!("Open Folder ({}+Shift+O)", modifier_symbol()),
+            &format!("Open Folder ({})", cmd_chord("Shift+O")),
             true,
             colors,
         )
@@ -235,7 +235,7 @@ impl FormatToolbar {
             if file_icon_button(
                 &mut button_ui,
                 FILE_MAGNIFYING_GLASS,
-                &format!("Search in Files ({}+Shift+F)", modifier_symbol()),
+                &format!("Search in Files ({})", cmd_chord("Shift+F")),
                 true,
                 colors,
             )
@@ -247,7 +247,7 @@ impl FormatToolbar {
             if file_icon_button(
                 &mut button_ui,
                 LIGHTNING,
-                &format!("Quick File Switcher ({}+P)", modifier_symbol()),
+                &format!("Quick File Switcher ({})", cmd_chord("P")),
                 true,
                 colors,
             )
@@ -269,14 +269,14 @@ impl FormatToolbar {
             |ui| {
                 if ui
                     .selectable_label(false, t!("menu.file.save"))
-                    .on_hover_text(format!("Save ({}+S)", modifier_symbol()))
+                    .on_hover_text(format!("Save ({})", cmd_chord("S")))
                     .clicked()
                 {
                     action = Some(RibbonAction::Save);
                 }
                 if ui
                     .selectable_label(false, format!("{}...", t!("menu.file.save_as")))
-                    .on_hover_text(format!("Save As ({}+Shift+S)", modifier_symbol()))
+                    .on_hover_text(format!("Save As ({})", cmd_chord("Shift+S")))
                     .clicked()
                 {
                     action = Some(RibbonAction::SaveAs);
@@ -316,7 +316,7 @@ impl FormatToolbar {
                 && file_icon_button(
                     &mut button_ui,
                     LIGHTNING,
-                    &format!("{} ({}+Shift+L)", t!("ribbon.pipeline"), modifier_symbol()),
+                    &format!("{} ({})", t!("ribbon.pipeline"), cmd_chord("Shift+L")),
                     has_editor && pipeline_enabled,
                     colors,
                 )
@@ -331,7 +331,7 @@ impl FormatToolbar {
         if file_icon_button(
             &mut button_ui,
             MAGNIFYING_GLASS,
-            &format!("Find/Replace ({}+F)", modifier_symbol()),
+            &format!("Find/Replace ({})", cmd_chord("F")),
             true,
             colors,
         )
@@ -437,7 +437,7 @@ impl FormatToolbar {
                         let label = format!("H{}", level);
                         if ui
                             .selectable_label(is_selected, &label)
-                            .on_hover_text(format!("{}+{}", modifier_symbol(), level))
+                            .on_hover_text(cmd_chord(&level.to_string()))
                             .clicked()
                         {
                             action =
@@ -522,8 +522,7 @@ impl FormatToolbar {
                 &mut button_ui,
                 skrivr_icons::OUTLINE,
                 &format!(
-                    "Insert/Update Table of Contents ({}+Shift+U)",
-                    modifier_symbol()
+                    "Insert/Update Table of Contents ({})", cmd_chord("Shift+U")
                 ),
                 has_editor,
                 colors,
@@ -569,7 +568,7 @@ impl FormatToolbar {
             if file_icon_button(
                 ui,
                 TERMINAL_WINDOW,
-                &format!("Toggle Terminal ({}+`)", modifier_symbol()),
+                &format!("Toggle Terminal ({})", cmd_chord("`")),
                 true,
                 colors,
             )
@@ -596,8 +595,7 @@ impl FormatToolbar {
                                 format!("{} {}", GLOBE, t!("menu.file.export_html")),
                             )
                             .on_hover_text(format!(
-                                "Export as HTML ({}+Shift+E)",
-                                modifier_symbol()
+                                "Export as HTML ({})", cmd_chord("Shift+E")
                             ))
                             .clicked()
                         {
@@ -620,8 +618,7 @@ impl FormatToolbar {
                                 format!("{} {}", FILE_PDF, t!("ribbon.export_pdf")),
                             )
                             .on_hover_text(format!(
-                                "Export as PDF ({}+Shift+P)",
-                                modifier_symbol()
+                                "Export as PDF ({})", cmd_chord("Shift+P")
                             ))
                             .clicked()
                         {
@@ -633,8 +630,7 @@ impl FormatToolbar {
                                 format!("{} {}", PRINTER, t!("ribbon.print_preview")),
                             )
                             .on_hover_text(format!(
-                                "Print preview (+{}+Alt+P)",
-                                modifier_symbol()
+                                "Print preview ({})", cmd_chord("Alt+P")
                             ))
                             .clicked()
                         {

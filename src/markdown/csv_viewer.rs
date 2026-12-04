@@ -1586,7 +1586,8 @@ impl<'a> CsvViewer<'a> {
                     colors.truncated_indicator,
                     t!(
                         "csv.editing_disabled_large",
-                        size = format!("{:.1}", content_size as f64 / 1_000_000.0)
+                        size = format!("{:.1}", content_size as f64 / 1_000_000.0),
+                        key = crate::config::ShortcutCommand::ToggleViewMode.default_binding().display_string()
                     )
                     .to_string(),
                 );

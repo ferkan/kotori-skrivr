@@ -491,11 +491,11 @@ impl FerriteApp {
         let time = self.get_app_time();
         if new_fullscreen {
             self.state
-                .show_toast(t!("notification.fullscreen_enter").to_string(), time, 2.0);
+                .show_toast(t!("notification.fullscreen_enter", key = self.state.settings.keyboard_shortcuts.get(crate::config::ShortcutCommand::ToggleFullscreen).display_string()).to_string(), time, 2.0);
             info!("Entered fullscreen mode");
         } else {
             self.state
-                .show_toast(t!("notification.fullscreen_exit").to_string(), time, 1.5);
+                .show_toast(t!("notification.fullscreen_exit", key = self.state.settings.keyboard_shortcuts.get(crate::config::ShortcutCommand::ToggleFullscreen).display_string()).to_string(), time, 1.5);
             info!("Exited fullscreen mode");
         }
     }

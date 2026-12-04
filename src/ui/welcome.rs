@@ -298,7 +298,7 @@ impl WelcomePanel {
                     Self::section_heading(ui, &t!("settings.editor.max_line_width"), text_color);
 
                     ui.label(
-                        RichText::new(t!("welcome.line_width_hint").to_string())
+                        RichText::new(t!("welcome.line_width_hint", key = crate::config::ShortcutCommand::ToggleZenMode.default_binding().display_string()).to_string())
                             .weak()
                             .small()
                             .color(weak_color),
@@ -415,14 +415,18 @@ impl WelcomePanel {
                         let binding_str = current_binding.display_string();
 
                         // Show preset options
-                        let presets: &[(&str, KeyBinding)] = &[
-                            ("Alt+Space", KeyBinding::new(KeyModifiers::alt(), KeyCode::Space)),
-                            ("Ctrl+Shift+P", KeyBinding::new(KeyModifiers::ctrl_shift(), KeyCode::P)),
+                        let preset_bindings = [
+                            KeyBinding::new(KeyModifiers::alt(), KeyCode::Space),
+                            KeyBinding::new(KeyModifiers::ctrl_shift(), KeyCode::P),
                         ];
+                        let presets: Vec<(String, KeyBinding)> = preset_bindings
+                            .iter()
+                            .map(|b| (b.display_string(), *b))
+                            .collect();
 
-                        for (label, binding) in presets {
+                        for (label, binding) in &presets {
                             let is_current = current_binding == *binding;
-                            if ui.selectable_label(is_current, *label).clicked() && !is_current {
+                            if ui.selectable_label(is_current, label.as_str()).clicked() && !is_current {
                                 settings.keyboard_shortcuts.set(ShortcutCommand::CommandPalette, *binding);
                                 changed = true;
                             }

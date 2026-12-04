@@ -113,7 +113,7 @@ pub fn render_nav_buttons(ui: &mut Ui, editor_rect: Rect, is_dark_mode: bool) ->
                 container_pos,
                 CARET_UP,
                 true,
-                "Jump to top (Ctrl+Home)",
+                format!("Jump to top ({})", crate::config::platform_chord("Ctrl+Home")),
                 NavAction::Top,
             ),
             (
@@ -123,7 +123,7 @@ pub fn render_nav_buttons(ui: &mut Ui, editor_rect: Rect, is_dark_mode: bool) ->
                 ),
                 "●",
                 false,
-                "Jump to middle",
+                "Jump to middle".to_string(),
                 NavAction::Middle,
             ),
             (
@@ -133,7 +133,7 @@ pub fn render_nav_buttons(ui: &mut Ui, editor_rect: Rect, is_dark_mode: bool) ->
                 ),
                 CARET_DOWN,
                 true,
-                "Jump to bottom (Ctrl+End)",
+                format!("Jump to bottom ({})", crate::config::platform_chord("Ctrl+End")),
                 NavAction::Bottom,
             ),
         ];

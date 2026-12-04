@@ -221,7 +221,7 @@ settings:
     default_language: "Default Language"
     default_language_hint: "Language for syntax highlighting in unsaved/new documents when no language is detected from the file path"
     default_language_auto: "Auto (none)"
-    sync_scroll_tooltip: "Keep scroll position aligned in Split view and when switching Raw ↔ Rendered (Ctrl+E)"
+    sync_scroll_tooltip: "Keep scroll position aligned in Split view and when switching Raw ↔ Rendered (%{key})"
     use_spaces: "Use Spaces for Indentation"
     use_spaces_tooltip: "Use spaces instead of tabs for indentation"
     vim_mode: "Vim Mode"
@@ -250,7 +250,7 @@ settings:
     custom_width: "Custom - Specify pixel width"
     code_folding: "Code Folding"
     enable_folding: "Enable Code Folding"
-    folding_tooltip: "Allow collapsing sections of the document (Ctrl+Shift+[ to fold all, Ctrl+Shift+] to unfold)"
+    folding_tooltip: "Allow collapsing sections of the document (%{fold} to fold all, %{unfold} to unfold)"
     show_fold_indicators: "Show Fold Indicators"
     fold_indicators_tooltip: "Display fold indicators in the gutter (visual only - collapse not yet implemented)"
     fold_headings: "Headings"
@@ -390,13 +390,13 @@ find:
   title_replace: "Find and Replace"
   title_find: "Find"
   close_tooltip: "Close (Escape)"
-  hide_replace: "Hide Replace (Ctrl+H)"
-  show_replace: "Show Replace (Ctrl+H)"
-  prev_tooltip: "Previous (Shift+F3)"
-  next_tooltip: "Next (F3 or Enter)"
+  hide_replace: "Hide Replace (%{key})"
+  show_replace: "Show Replace (%{key})"
+  prev_tooltip: "Previous (%{prev})"
+  next_tooltip: "Next (%{next} or Enter)"
   replace_tooltip: "Replace current match"
   replace_all_tooltip: "Replace all matches"
-  keyboard_hints: "Enter/F3: Next • Shift+F3: Prev • Esc: Close"
+  keyboard_hints: "Enter/%{next}: Next • %{prev}: Prev • Esc: Close"
 
 # Outline panel
 outline:
@@ -407,7 +407,7 @@ outline:
   summary: "%{headings} headings · ~%{minutes} min read"
   no_headings: "No headings found"
   add_headings_hint: "Add headings using # syntax"
-  close_tooltip: "Close outline (Ctrl+Shift+O)"
+  close_tooltip: "Close outline (%{key})"
   parse_error: "⚠ Parse Error"
   detach: "Detach"
   detach_tooltip: "Detach to floating window"
@@ -494,7 +494,7 @@ about:
       timeline: "Timelines list dated titles along a horizontal axis."
       gitgraph: "Git graph shows commits and branches in a linearized history view."
   description: "A fast Markdown editor that formats as you type."
-  close_hint: "Press F1 or Escape to close"
+  close_hint: "Press %{key} or Escape to close"
   # Credits section
   credits: "Credits"
   based_on: "Based on"
@@ -664,7 +664,7 @@ notification:
   terminal_hidden: "Terminal panel hidden"
   zen_enabled: "Zen Mode enabled"
   zen_disabled: "Zen Mode disabled"
-  fullscreen_enter: "Fullscreen mode (F10 or Esc to exit)"
+  fullscreen_enter: "Fullscreen mode (%{key} or Esc to exit)"
   fullscreen_exit: "Exited fullscreen mode"
   pipeline_disabled: "Pipeline feature is disabled"
   pipeline_zen: "Pipeline panel hidden in Zen Mode"
@@ -844,7 +844,7 @@ csv:
   has_headers_no: "No header row"
   show_raw: "Show Raw"
   large_file_warning: "File is large (%{size} MB). Showing raw content."
-  editing_disabled_large: "File is large (%{size} MB). Cell editing is disabled — switch to Raw view (Ctrl+E) to edit."
+  editing_disabled_large: "File is large (%{size} MB). Cell editing is disabled — switch to Raw view (%{key}) to edit."
 
 # Pipeline panel
 pipeline:
@@ -912,11 +912,11 @@ time:
 
 # Tooltips
 tooltip:
-  fullscreen_exit: "Exit Fullscreen (F10 or Esc)"
-  fullscreen_enter: "Fullscreen (F10)"
-  settings: "Settings (Ctrl+,)"
+  fullscreen_exit: "Exit Fullscreen (%{key} or Esc)"
+  fullscreen_enter: "Fullscreen (%{key})"
+  settings: "Settings (%{key})"
   recent_items: "Click for recent files & folders\nShift+Click to open in background"
-  about_help: "About / Help (F1)"
+  about_help: "About / Help (%{key})"
   git_branch: "Current Git branch"
   new_tab: "New tab"
   close_tab: "Close tab"
@@ -949,7 +949,7 @@ welcome:
     theme: "Theme"
     accent_color: "Kotori Skrivr accent color"
     language: "Language"
-  line_width_hint: "Limits how wide text lines can grow. Set a value for centered text in Zen Mode (F11)."
+  line_width_hint: "Limits how wide text lines can grow. Set a value for centered text in Zen Mode (%{key})."
   show_on_empty_launch: "Show welcome on empty launch"
   show_on_empty_launch_hint: "Open this page when Kotori Skrivr starts with no documents loaded. Uncheck to start with a blank tab instead."
   command_palette_hint: "Quick access to all commands. Press the shortcut to open a searchable command list."

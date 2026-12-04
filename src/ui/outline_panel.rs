@@ -285,7 +285,7 @@ impl OutlinePanel {
                                     .frame(false)
                                     .min_size(Vec2::new(20.0, 20.0)),
                             )
-                            .on_hover_text(t!("outline.close_tooltip"))
+                            .on_hover_text(t!("outline.close_tooltip", key = crate::config::ShortcutCommand::ToggleOutline.default_binding().display_string()))
                             .clicked()
                         {
                             output.close_requested = true;

@@ -35,7 +35,7 @@ use crate::markdown::{
     cleanup_rendered_editor_memory, delimiter_display_name, drain_code_execution_toasts,
     CsvViewerState, TreeViewerState,
 };
-pub use helpers::modifier_symbol;
+pub use helpers::{cmd_chord, modifier_symbol};
 use types::*;
 // Note: SyncScrollState is available for future split-view sync scrolling
 #[allow(unused_imports)]

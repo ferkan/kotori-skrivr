@@ -519,9 +519,9 @@ impl FerriteApp {
                             ));
                         }
                         let fs_tooltip = if is_fullscreen {
-                            t!("tooltip.fullscreen_exit")
+                            t!("tooltip.fullscreen_exit", key = self.state.settings.keyboard_shortcuts.get(crate::config::ShortcutCommand::ToggleFullscreen).display_string())
                         } else {
-                            t!("tooltip.fullscreen_enter")
+                            t!("tooltip.fullscreen_enter", key = self.state.settings.keyboard_shortcuts.get(crate::config::ShortcutCommand::ToggleFullscreen).display_string())
                         };
                         let fs_label = fs_tooltip.to_string();
                         crate::ui::a11y::name_widget(&fullscreen_btn, &fs_label, true);
@@ -539,7 +539,7 @@ impl FerriteApp {
                         if TitleBarButton::show(
                             ui,
                             GEAR,
-                            &t!("tooltip.settings"),
+                            &t!("tooltip.settings", key = self.state.settings.keyboard_shortcuts.get(crate::config::ShortcutCommand::OpenSettings).display_string()),
                             false,
                             is_dark,
                         )

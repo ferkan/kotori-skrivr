@@ -485,9 +485,9 @@ impl FindReplacePanel {
                             ARROWS_LEFT_RIGHT
                         };
                         let mode_tooltip = if find_state.is_replace_mode {
-                            t!("find.hide_replace")
+                            t!("find.hide_replace", key = crate::config::ShortcutCommand::FindReplace.default_binding().display_string())
                         } else {
-                            t!("find.show_replace")
+                            t!("find.show_replace", key = crate::config::ShortcutCommand::FindReplace.default_binding().display_string())
                         };
                         if ui
                             .add(
@@ -621,7 +621,7 @@ impl FindReplacePanel {
                             egui::Button::new(phosphor_rich_text(CARET_LEFT, 12.0))
                                 .min_size(Vec2::new(28.0, 24.0)),
                         )
-                        .on_hover_text(t!("find.prev_tooltip").to_string())
+                        .on_hover_text(t!("find.prev_tooltip", prev = crate::config::ShortcutCommand::FindPrev.default_binding().display_string()).to_string())
                         .clicked()
                     {
                         output.prev_requested = true;
@@ -633,7 +633,7 @@ impl FindReplacePanel {
                             egui::Button::new(phosphor_rich_text(CARET_RIGHT, 12.0))
                                 .min_size(Vec2::new(28.0, 24.0)),
                         )
-                        .on_hover_text(t!("find.next_tooltip").to_string())
+                        .on_hover_text(t!("find.next_tooltip", next = crate::config::ShortcutCommand::FindNext.default_binding().display_string()).to_string())
                         .clicked()
                     {
                         output.next_requested = true;
@@ -672,7 +672,12 @@ impl FindReplacePanel {
                 // Keyboard hints
                 ui.add_space(4.0);
                 ui.label(
-                    RichText::new(t!("find.keyboard_hints").to_string())
+                    RichText::new(t!(
+                        "find.keyboard_hints",
+                        next = crate::config::ShortcutCommand::FindNext.default_binding().display_string(),
+                        prev = crate::config::ShortcutCommand::FindPrev.default_binding().display_string()
+                    )
+                    .to_string())
                         .size(10.0)
                         .color(muted_color),
                 );
@@ -754,6 +759,34 @@ pub fn get_match_highlight_colors(is_dark: bool) -> (Color32, Color32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Shortcut hint placeholders
+    // ─────────────────────────────────────────────────────────────────────────
+
+    #[test]
+    fn keyboard_hints_fill_both_placeholders() {
+        let s = t!("find.keyboard_hints", locale = "en", next = "x", prev = "y").to_string();
+        assert!(s.contains('x') && s.contains('y'));
+        assert!(!s.contains("%{"), "unfilled placeholder in {s:?}");
+    }
+
+    #[test]
+    fn en_strings_name_no_hardcoded_chords() {
+        let re = regex::Regex::new(r"(Ctrl|Alt|Cmd)\+[A-Z,\[\]`0-9]|\bF(1[0-2]|[1-9])\b")
+            .expect("valid regex");
+        for (n, line) in include_str!("../../locales/en.yaml").lines().enumerate() {
+            let t = line.trim_start();
+            if t.starts_with('#') {
+                continue;
+            }
+            assert!(
+                !re.is_match(line),
+                "locales/en.yaml:{} names a hardcoded chord: {line}",
+                n + 1
+            );
+        }
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     // FindState Tests

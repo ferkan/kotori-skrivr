@@ -172,8 +172,8 @@ settings:
     custom_width: "Individuelle - Pixelbreite angeben"
     code_folding: "Einklappbarer Programcode"
     enable_folding: "Programmcode einklappbar machen"
-    folding_tooltip: "Abschnitte des Dokuments einklappbar machen (Ctrl+Hochstelltaste+[
-      um alles einzuklappen, Ctrl+Hochstelltaste+] zum Ausklappen)"
+    folding_tooltip: "Abschnitte des Dokuments einklappbar machen (%{fold}
+      um alles einzuklappen, %{unfold} zum Ausklappen)"
     show_fold_indicators: "Einklapp-Markierungen anzeigen"
     fold_indicators_tooltip: "Einklapp-Markierungen in der Randleiste anzeigen (das
       Einklappen selbst ist noch nicht implementiert)"
@@ -337,11 +337,11 @@ find:
   close_tooltip: "Schließen (Escape)"
   hide_replace: "Suchen+Ersetzen verstecken (Ctrl-H)"
   show_replace: "Suchen+Ersetzen (Ctrl-H)"
-  prev_tooltip: "Zurück (Shift-F3)"
-  next_tooltip: "Weiter (F3 oder Eingabetaste)"
+  prev_tooltip: "Zurück (%{prev})"
+  next_tooltip: "Weiter (%{next} oder Eingabetaste)"
   replace_tooltip: "Aktuelles Suchergebnis ersetzen"
   replace_all_tooltip: "Alle Suchergebnisse ersetzen"
-  keyboard_hints: "Eingabetaste/F3: vorwärts • Shift+F3: zurück • Esc: Beenden"
+  keyboard_hints: "Eingabetaste/%{next}: vorwärts • %{prev}: zurück • Esc: Beenden"
 
 # Outline panel
 outline:
@@ -420,7 +420,7 @@ about:
     shortcuts: "Tastaturkürzel"
     mermaid: "Mermaid"
   description: "Schnelle und schlanke Bearbeitung von Markdown, JSON und mehr."
-  close_hint: "F1 oder Escape zum Schließen drücken"
+  close_hint: "%{key} oder Escape zum Schließen drücken"
   # Links section
   links: "Links"
   github_label: "GitHub:"
@@ -586,7 +586,7 @@ notification:
   terminal_hidden: "Terminal-Panel ausgeblendet"
   zen_enabled: "Zen-Modus aktiviert"
   zen_disabled: "Zen-Modus deaktiviert"
-  fullscreen_enter: "Vollbildmodus (F10 oder Esc zum Beenden)"
+  fullscreen_enter: "Vollbildmodus (%{key} oder Esc zum Beenden)"
   fullscreen_exit: "Vollbildmodus beendet"
   pipeline_disabled: "Pipeline-Funktion deaktiviert"
   pipeline_zen: "Pipeline-Panel im Zen-Modus ausgeblendet"
@@ -806,12 +806,12 @@ time:
 
 # Tooltips
 tooltip:
-  fullscreen_exit: "Vollbildmodus verlassen (F10 oder Esc)"
-  fullscreen_enter: "Vollbildmodus (F10)"
-  settings: "Einstellungen (Ctrl+,)"
+  fullscreen_exit: "Vollbildmodus verlassen (%{key} oder Esc)"
+  fullscreen_enter: "Vollbildmodus (%{key})"
+  settings: "Einstellungen (%{key})"
   recent_items: "Klicken für kürzliche Daten und Ordner\nShift-Klick zum Öffnen im
     Hintergrund"
-  about_help: "Info / Hilfe (F1)"
+  about_help: "Info / Hilfe (%{key})"
   git_branch: "Aktueller GIT-Zweig"
   new_tab: "Neuer Tab"
   close_tab: "Tab schließen"
@@ -855,7 +855,7 @@ welcome:
     theme: Farbschema
   subtitle: Zum Start den Editor konfigurieren.
   line_width_hint: Beschränkt die Breite der Textzeilen. Wert eintragen für 
-    zentrierten Text im Zen-Modus (F11).
+    zentrierten Text im Zen-Modus (%{key}).
 terminal:
   rename: "Umbenennen"
 

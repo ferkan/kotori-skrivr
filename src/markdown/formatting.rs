@@ -125,7 +125,7 @@ impl MarkdownFormatCommand {
             Self::Link => "Insert Link",
             Self::Image => "Insert Image",
             Self::CodeBlock => "Code Block",
-            Self::Heading(n) => return format!("Heading {} ({})", n, self.shortcut_label()),
+            Self::Heading(n) => return format!("Heading {} ({})", n, crate::config::platform_chord(self.shortcut_label())),
             Self::BulletList => "Bullet List",
             Self::NumberedList => "Numbered List",
             Self::Blockquote => "Blockquote",
@@ -148,7 +148,7 @@ impl MarkdownFormatCommand {
                 );
             }
         };
-        format!("{} ({})", name, self.shortcut_label())
+        format!("{} ({})", name, crate::config::platform_chord(self.shortcut_label()))
     }
 }
 
@@ -1129,7 +1129,7 @@ mod tests {
     fn test_tooltips() {
         let tooltip = MarkdownFormatCommand::Bold.tooltip();
         assert!(tooltip.contains("Bold"));
-        assert!(tooltip.contains("Ctrl+B"));
+        assert!(tooltip.contains(&crate::config::platform_chord("Ctrl+B")));
     }
 
     // ─────────────────────────────────────────────────────────────────────────

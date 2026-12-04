@@ -276,8 +276,8 @@ settings:
     custom_width: Personal - Especifica anchura de píxel
     code_folding: Encarpetado de código
     enable_folding: Habilitar encarpetado de código
-    folding_tooltip: Concede colapso de secciones del documento (Ctrl+Mayús+[ 
-      para encarpetar todo, Ctrl+Mayús+] para desencarpetar)
+    folding_tooltip: Concede colapso de secciones del documento (%{fold} 
+      para encarpetar todo, %{unfold} para desencarpetar)
     show_fold_indicators: Mostrar indicadores de carpeta
     fold_indicators_tooltip: Exhibe indicadores de carpeta en el canal (solo 
       visual - colapso aún no implementado)
@@ -423,13 +423,13 @@ find:
   title_replace: Buscar y remplazar
   title_find: Buscar
   close_tooltip: Cerrar (Escape)
-  hide_replace: Ocultar remplazo (Ctrl+H)
-  show_replace: Mostrar remplazo (Ctrl+H)
-  prev_tooltip: Anterior (Mayús+F3)
-  next_tooltip: Siguiente (F3 o Entrar)
+  hide_replace: Ocultar remplazo (%{key})
+  show_replace: Mostrar remplazo (%{key})
+  prev_tooltip: Anterior (%{prev})
+  next_tooltip: Siguiente (%{next} o Entrar)
   replace_tooltip: Remplazar coincidencia actual
   replace_all_tooltip: Remplazar todas las coincidencias
-  keyboard_hints: 'Entrar/F3: Siguiente • Mayús+F3: Prev • Esc: Cerrar'
+  keyboard_hints: 'Entrar/%{next}: Siguiente • %{prev}: Prev • Esc: Cerrar'
 outline:
   panel_title: Documento
   statistics: Estadísticas
@@ -453,7 +453,7 @@ outline:
   json_max_depth: Prof. max.
   json_total_values: Valores totales
   add_headings_hint: 'Agrega cabeceras utilizando sintaxis #'
-  close_tooltip: Cerrar línea externa (Ctrl+Mayús+O)
+  close_tooltip: Cerrar línea externa (%{key})
   detach_tooltip: Soltar para ventana flotante
   tab_hub: Centro
   json_array_items: Ítemes de formación
@@ -517,7 +517,7 @@ notification:
   terminal_hidden: Panel del terminal oculto
   zen_enabled: Modo Zen habilitado
   zen_disabled: Modo Zen inhabilitado
-  fullscreen_enter: Modo pantalla completa (F10 o Esc para salir)
+  fullscreen_enter: Modo pantalla completa (%{key} o Esc para salir)
   fullscreen_exit: Salido del modo pantalla completa
   pipeline_disabled: Característica de conducto está inhabilitada
   large_file_loading: Cargando archivo grande (%{size} Mb) en segundo plano…
@@ -767,7 +767,7 @@ about:
     about: Acerca de
     shortcuts: Recortes
   description: Un editor de texto rápido, ligero para Markdown, JSON, y más.
-  close_hint: Pulse F1 o Escape para cerrar
+  close_hint: Pulse %{key} o Escape para cerrar
   links: Enlaces
   github_label: 'GitHub:'
   view_on_github: Vista en GitHub
@@ -896,13 +896,13 @@ time:
   hours_ago: Hace %{count} horas
   days_ago: Hace %{count} días
 tooltip:
-  fullscreen_exit: Salir de pantalla completa (F10 o Esc)
-  fullscreen_enter: Pantalla completa (F10)
-  settings: Ajustes (Ctrl+,)
+  fullscreen_exit: Salir de pantalla completa (%{key} o Esc)
+  fullscreen_enter: Pantalla completa (%{key})
+  settings: Ajustes (%{key})
   recent_items: |-
     Pulse para archivos y carpetas recientes
     Mayús+Pulsación para abrir en segundo plano
-  about_help: Acerca de / Ayuda (F1)
+  about_help: Acerca de / Ayuda (%{key})
   git_branch: Rama Git actual
   new_tab: Lengüeta nueva
   close_tab: "Cerrar pestaña"
@@ -917,7 +917,7 @@ welcome:
     theme: Tema
     language: Idioma
   line_width_hint: Limita cuantas líneas de texto de ancho puede crecer. 
-    Establezca un valor para texto centrado en Modo Zen (F11).
+    Establezca un valor para texto centrado en Modo Zen (%{key}).
 terminal:
   not_found: Terminal no encontrado
   fallback_title: Terminal

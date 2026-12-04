@@ -200,7 +200,7 @@ settings:
     custom_width: "カスタム - ピクセル幅を指定"
     code_folding: "コードの折りたたみ"
     enable_folding: "コードの折りたたみを有効化"
-    folding_tooltip: "ドキュメントのセクションを折りたためます (Ctrl+Shift+[ ですべて折りたたみ、Ctrl+Shift+] ですべて展開)"
+    folding_tooltip: "ドキュメントのセクションを折りたためます (%{fold} ですべて折りたたみ、%{unfold} ですべて展開)"
     show_fold_indicators: "折りたたみインジケーターを表示"
     fold_indicators_tooltip: "ガターに折りたたみインジケーターを表示する (表示のみ - 折りたたみは未実装)"
     fold_headings: "見出し"
@@ -360,13 +360,13 @@ find:
   title_replace: "検索と置換"
   title_find: "検索"
   close_tooltip: "閉じる (Escape)"
-  hide_replace: "置換を非表示 (Ctrl+H)"
-  show_replace: "置換を表示 (Ctrl+H)"
-  prev_tooltip: "前へ (Shift+F3)"
-  next_tooltip: "次へ (F3 または Enter)"
+  hide_replace: "置換を非表示 (%{key})"
+  show_replace: "置換を表示 (%{key})"
+  prev_tooltip: "前へ (%{prev})"
+  next_tooltip: "次へ (%{next} または Enter)"
   replace_tooltip: "現在の一致を置換"
   replace_all_tooltip: "すべての一致を置換"
-  keyboard_hints: "Enter/F3 : 次へ • Shift+F3 : 前へ • Esc : 閉じる"
+  keyboard_hints: "Enter/%{next} : 次へ • %{prev} : 前へ • Esc : 閉じる"
 
 # Outline panel
 outline:
@@ -377,7 +377,7 @@ outline:
   summary: "見出し %{headings} 個 · 読了目安 約 %{minutes} 分"
   no_headings: "見出しが見つかりません"
   add_headings_hint: "# 構文を使用して見出しを追加してください"
-  close_tooltip: "アウトラインを閉じる (Ctrl+Shift+O)"
+  close_tooltip: "アウトラインを閉じる (%{key})"
   parse_error: "⚠ 解析エラー"
   detach_tooltip: "フローティングウィンドウに分離"
   backlinks_unavailable: "バックリンクは利用できません"
@@ -445,7 +445,7 @@ about:
     shortcuts: "ショートカット"
     mermaid: "Mermaid"
   description: "Markdown、JSON などに対応した高速で軽量なテキストエディタです。"
-  close_hint: "F1 または Escape を押して閉じます"
+  close_hint: "%{key} または Escape を押して閉じます"
   # Links section
   links: "リンク"
   github_label: "GitHub :"
@@ -637,7 +637,7 @@ notification:
   terminal_hidden: "ターミナルパネルを非表示"
   zen_enabled: "Zen モード有効"
   zen_disabled: "Zen モード無効"
-  fullscreen_enter: "全画面モード (F10 または Esc で終了)"
+  fullscreen_enter: "全画面モード (%{key} または Esc で終了)"
   fullscreen_exit: "全画面モード終了"
   pipeline_disabled: "パイプライン機能無効"
   pipeline_zen: "Zenモード中はパイプラインパネルを隠す"
@@ -885,11 +885,11 @@ time:
 
 # Tooltips
 tooltip:
-  fullscreen_exit: "全画面表示を終了 (F10 または Esc)"
-  fullscreen_enter: "全画面表示 (F10)"
-  settings: "設定 (Ctrl+,)"
+  fullscreen_exit: "全画面表示を終了 (%{key} または Esc)"
+  fullscreen_enter: "全画面表示 (%{key})"
+  settings: "設定 (%{key})"
   recent_items: "最近使ったファイルとフォルダーを表示\nShift+クリックでバックグラウンドで開く"
-  about_help: "Kotori Skrivr について / ヘルプ (F1)"
+  about_help: "Kotori Skrivr について / ヘルプ (%{key})"
   git_branch: "現在の Git ブランチ"
   new_tab: "新しいタブ"
   close_tab: "タブを閉じる"
@@ -921,7 +921,7 @@ welcome:
     theme: "テーマ"
     language: "言語"
     accent_color: Kotori Skrivr アクセントカラー
-  line_width_hint: "テキスト行の幅を制限します。Zenモード (F11) でテキストを中央揃えにする場合の値を設定します。"
+  line_width_hint: "テキスト行の幅を制限します。Zenモード (%{key}) でテキストを中央揃えにする場合の値を設定します。"
 
 # Terminal panel
 terminal:

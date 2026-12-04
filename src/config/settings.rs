@@ -131,27 +131,44 @@ impl KeyModifiers {
         }
     }
 
-    /// Get display string for the modifiers
+    /// Get display string for the modifiers in the current platform's style.
+    ///
+    /// macOS uses Apple's symbols (no separators); other platforms use words
+    /// joined by `+`.
     pub fn display_string(&self) -> String {
+        self.display_string_for(cfg!(target_os = "macos"))
+    }
+
+    /// Platform-explicit form of [`display_string`](Self::display_string).
+    ///
+    /// With `macos == true` renders Apple's order ⌃ ⌥ ⇧ ⌘ (`ctrl` means
+    /// Command); otherwise `Ctrl+Shift+Alt` style words.
+    pub fn display_string_for(&self, macos: bool) -> String {
+        if macos {
+            let mut out = String::new();
+            if self.raw_ctrl {
+                out.push('⌃');
+            }
+            if self.alt {
+                out.push('⌥');
+            }
+            if self.shift {
+                out.push('⇧');
+            }
+            if self.ctrl && !self.raw_ctrl {
+                out.push('⌘');
+            }
+            return out;
+        }
         let mut parts = Vec::new();
-        if self.raw_ctrl {
-            parts.push("Ctrl"); // Always show "Ctrl" for raw_ctrl, even on macOS
-        } else if self.ctrl {
-            parts.push(if cfg!(target_os = "macos") {
-                "Cmd"
-            } else {
-                "Ctrl"
-            });
+        if self.raw_ctrl || self.ctrl {
+            parts.push("Ctrl");
         }
         if self.shift {
             parts.push("Shift");
         }
         if self.alt {
-            parts.push(if cfg!(target_os = "macos") {
-                "Option"
-            } else {
-                "Alt"
-            });
+            parts.push("Alt");
         }
         parts.join("+")
     }
@@ -500,6 +517,49 @@ impl KeyCode {
     }
 }
 
+/// Convert a Windows/Linux-style chord string ("Ctrl+Shift+O", "F3",
+/// "Ctrl+,") to the current platform's display style.
+///
+/// For UI text that names a fixed chord which has no [`ShortcutCommand`].
+/// Leading `Ctrl+`/`Cmd+` mean the primary modifier (Command on macOS).
+pub fn platform_chord(chord: &str) -> String {
+    platform_chord_for(chord, cfg!(target_os = "macos"))
+}
+
+/// Platform-explicit form of [`platform_chord`].
+pub fn platform_chord_for(chord: &str, macos: bool) -> String {
+    let mut mods = KeyModifiers::none();
+    let mut rest = chord;
+    loop {
+        if let Some(r) = rest
+            .strip_prefix("Ctrl+")
+            .or_else(|| rest.strip_prefix("Cmd+"))
+        {
+            mods.ctrl = true;
+            rest = r;
+        } else if let Some(r) = rest.strip_prefix("Shift+") {
+            mods.shift = true;
+            rest = r;
+        } else if let Some(r) = rest
+            .strip_prefix("Alt+")
+            .or_else(|| rest.strip_prefix("Option+"))
+        {
+            mods.alt = true;
+            rest = r;
+        } else {
+            break;
+        }
+    }
+    let m = mods.display_string_for(macos);
+    if m.is_empty() {
+        rest.to_string()
+    } else if macos {
+        format!("{}{}", m, rest)
+    } else {
+        format!("{}+{}", m, rest)
+    }
+}
+
 /// A keyboard shortcut binding with modifiers and key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeyBinding {
@@ -544,12 +604,20 @@ impl KeyBinding {
         mods_match && pressed
     }
 
-    /// Get the display string for this binding (e.g., "Ctrl+S")
+    /// Get the display string for this binding in the current platform's
+    /// style (e.g. "Ctrl+S" on Windows/Linux, "⌘S" on macOS).
     pub fn display_string(&self) -> String {
-        let mods = self.modifiers.display_string();
+        self.display_string_for(cfg!(target_os = "macos"))
+    }
+
+    /// Platform-explicit form of [`display_string`](Self::display_string).
+    pub fn display_string_for(&self, macos: bool) -> String {
+        let mods = self.modifiers.display_string_for(macos);
         let key = self.key.display_string();
         if mods.is_empty() {
             key.to_string()
+        } else if macos {
+            format!("{}{}", mods, key)
         } else {
             format!("{}+{}", mods, key)
         }
@@ -4557,16 +4625,44 @@ mod tests {
 
     #[test]
     fn test_key_modifiers_display_string() {
-        assert_eq!(KeyModifiers::none().display_string(), "");
+        assert_eq!(KeyModifiers::none().display_string_for(false), "");
+        assert_eq!(KeyModifiers::none().display_string_for(true), "");
+        assert_eq!(KeyModifiers::ctrl().display_string_for(false), "Ctrl");
+        assert_eq!(KeyModifiers::ctrl().display_string_for(true), "⌘");
+        assert_eq!(
+            KeyModifiers::ctrl_shift().display_string_for(false),
+            "Ctrl+Shift"
+        );
+        assert_eq!(KeyModifiers::ctrl_shift().display_string_for(true), "⇧⌘");
+        let all = KeyModifiers {
+            ctrl: true,
+            shift: true,
+            alt: true,
+            raw_ctrl: false,
+        };
+        assert_eq!(all.display_string_for(true), "⌥⇧⌘");
+        assert_eq!(all.display_string_for(false), "Ctrl+Shift+Alt");
+        let raw = KeyModifiers {
+            ctrl: false,
+            shift: false,
+            alt: false,
+            raw_ctrl: true,
+        };
+        assert_eq!(raw.display_string_for(true), "⌃");
+    }
 
-        let ctrl_only = KeyModifiers::ctrl();
-        let display = ctrl_only.display_string();
-        // On macOS it's "Cmd", on others "Ctrl"
-        assert!(display == "Ctrl" || display == "Cmd");
-
-        let ctrl_shift = KeyModifiers::ctrl_shift();
-        let display = ctrl_shift.display_string();
-        assert!(display.contains("Shift"));
+    #[test]
+    fn test_platform_chord() {
+        assert_eq!(platform_chord_for("Ctrl+Shift+O", false), "Ctrl+Shift+O");
+        assert_eq!(platform_chord_for("Ctrl+Shift+O", true), "⇧⌘O");
+        assert_eq!(platform_chord_for("Cmd+S", true), "⌘S");
+        assert_eq!(platform_chord_for("Ctrl+,", true), "⌘,");
+        assert_eq!(platform_chord_for("Ctrl++", true), "⌘+");
+        assert_eq!(platform_chord_for("Alt+Up", true), "⌥Up");
+        assert_eq!(platform_chord_for("Alt+Up", false), "Alt+Up");
+        assert_eq!(platform_chord_for("Shift+F3", true), "⇧F3");
+        assert_eq!(platform_chord_for("F3", true), "F3");
+        assert_eq!(platform_chord_for("F3", false), "F3");
     }
 
     #[test]
@@ -4604,11 +4700,28 @@ mod tests {
 
     #[test]
     fn test_key_binding_display_string() {
-        let binding = KeyBinding::new(KeyModifiers::ctrl(), KeyCode::S);
-        let display = binding.display_string();
-        assert!(display.contains("S"));
+        let save = KeyBinding::new(KeyModifiers::ctrl(), KeyCode::S);
+        assert_eq!(save.display_string_for(false), "Ctrl+S");
+        assert_eq!(save.display_string_for(true), "⌘S");
+
+        let palette = KeyBinding::new(KeyModifiers::ctrl_shift(), KeyCode::P);
+        assert_eq!(palette.display_string_for(false), "Ctrl+Shift+P");
+        assert_eq!(palette.display_string_for(true), "⇧⌘P");
+
+        let all = KeyBinding::new(
+            KeyModifiers {
+                ctrl: true,
+                shift: true,
+                alt: true,
+                raw_ctrl: false,
+            },
+            KeyCode::P,
+        );
+        assert_eq!(all.display_string_for(true), "⌥⇧⌘P");
 
         let binding_no_mods = KeyBinding::new(KeyModifiers::none(), KeyCode::F11);
+        assert_eq!(binding_no_mods.display_string_for(false), "F11");
+        assert_eq!(binding_no_mods.display_string_for(true), "F11");
         assert_eq!(binding_no_mods.display_string(), "F11");
     }
 

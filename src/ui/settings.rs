@@ -1782,7 +1782,11 @@ impl SettingsPanel {
                     &mut settings.folding_enabled,
                     t!("settings.editor.enable_folding"),
                 )
-                .on_hover_text(t!("settings.editor.folding_tooltip"))
+                .on_hover_text(t!(
+                    "settings.editor.folding_tooltip",
+                    fold = crate::config::ShortcutCommand::FoldAll.default_binding().display_string(),
+                    unfold = crate::config::ShortcutCommand::UnfoldAll.default_binding().display_string()
+                ))
                 .changed()
             {
                 changed = true;
@@ -2215,9 +2219,15 @@ impl SettingsPanel {
             let display = if current_mods.is_empty() && current_key.is_empty() {
                 t!("settings.keyboard.waiting").to_string()
             } else if current_key.is_empty() {
-                format!("{}+...", current_mods)
+                if cfg!(target_os = "macos") {
+                    current_mods.clone()
+                } else {
+                    format!("{}+...", current_mods)
+                }
             } else if current_mods.is_empty() {
                 current_key.to_string()
+            } else if cfg!(target_os = "macos") {
+                format!("{}{}", current_mods, current_key)
             } else {
                 format!("{}+{}", current_mods, current_key)
             };

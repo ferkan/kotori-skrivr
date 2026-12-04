@@ -6,7 +6,7 @@
 //! The control displays all four view modes as a compact pill-shaped button group,
 //! making it immediately clear which modes are available and which is currently active.
 
-use crate::app::modifier_symbol;
+use crate::app::cmd_chord;
 use crate::config::ViewMode;
 use crate::fonts::FONT_INTER;
 use crate::state::FileType;
@@ -323,7 +323,7 @@ impl ViewModeSegment {
             // Tooltip with keyboard shortcut
             let disabled_reason = t!("view_mode.unavailable_reason").to_string();
             let tooltip_text = if *enabled {
-                format!("{} ({}+E to cycle)", tooltip, modifier_symbol())
+                format!("{} ({} to cycle)", tooltip, cmd_chord("E"))
             } else {
                 format!("{tooltip} ({disabled_reason})")
             };
@@ -479,7 +479,7 @@ impl ViewModeSegment {
                 action = Some(*segment_action);
             }
 
-            let tooltip_text = format!("{} ({}+E to toggle)", tooltip, modifier_symbol());
+            let tooltip_text = format!("{} ({} to toggle)", tooltip, cmd_chord("E"));
             // A focused segment must be locatable without a pointer.
             crate::ui::a11y::focus_ring(ui, &segment_response, CORNER_ROUNDING as u8);
             segment_response.on_hover_text(tooltip_text);

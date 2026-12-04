@@ -307,7 +307,7 @@ impl FerriteApp {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
                     let time = self.get_app_time();
                     self.state.show_toast(
-                        t!("notification.fullscreen_exit").to_string(),
+                        t!("notification.fullscreen_exit", key = self.state.settings.keyboard_shortcuts.get(crate::config::ShortcutCommand::ToggleFullscreen).display_string()).to_string(),
                         time,
                         1.5,
                     );

@@ -160,7 +160,7 @@ settings:
     custom_width: "自定义 - 指定像素宽度"
     code_folding: "代码折叠"
     enable_folding: "启用代码折叠"
-    folding_tooltip: "允许折叠文档的各个部分（Ctrl+Shift+[ 折叠全部，Ctrl+Shift+] 展开）"
+    folding_tooltip: "允许折叠文档的各个部分（%{fold} 折叠全部，%{unfold} 展开）"
     show_fold_indicators: "显示折叠指示器"
     fold_indicators_tooltip: "在装订线处显示折叠指示器（仅显示 - 折叠功能尚未实现）"
     fold_headings: "标题"
@@ -291,13 +291,13 @@ find:
   title_replace: "查找与替换"
   title_find: "查找"
   close_tooltip: "关闭 (Escape)"
-  hide_replace: "隐藏替换 (Ctrl+H)"
-  show_replace: "显示替换 (Ctrl+H)"
-  prev_tooltip: "上一个 (Shift+F3)"
-  next_tooltip: "下一个 (F3 或 Enter)"
+  hide_replace: "隐藏替换 (%{key})"
+  show_replace: "显示替换 (%{key})"
+  prev_tooltip: "上一个 (%{prev})"
+  next_tooltip: "下一个 (%{next} 或 Enter)"
   replace_tooltip: "替换当前匹配"
   replace_all_tooltip: "替换所有匹配"
-  keyboard_hints: "Enter/F3: 下一个 • Shift+F3: 上一个 • Esc: 关闭"
+  keyboard_hints: "Enter/%{next}: 下一个 • %{prev}: 上一个 • Esc: 关闭"
 
 # Outline panel
 outline:
@@ -307,7 +307,7 @@ outline:
   tab_statistics: "统计数据"
   no_headings: "未找到标题"
   add_headings_hint: "使用 # 语法添加标题"
-  close_tooltip: "关闭大纲（Ctrl+Shift+O）"
+  close_tooltip: "关闭大纲（%{key}）"
   parse_error: "⚠ 解析错误"
 
 # Document statistics
@@ -375,7 +375,7 @@ about:
     shortcuts: "快捷键"
     mermaid: "Mermaid"
   description: "一款快速、轻量级的文本编辑器，支持 Markdown、JSON 等格式。"
-  close_hint: "按 F1 或 Esc 键关闭"
+  close_hint: "按 %{key} 或 Esc 键关闭"
   # Links section
   links: "链接部分"
   github_label: "GitHub："
@@ -541,7 +541,7 @@ notification:
   terminal_hidden: "终端面板已隐藏"
   zen_enabled: "禅模式已启用"
   zen_disabled: "禅模式已关闭"
-  fullscreen_enter: "全屏模式（按 F10 或 Esc 退出）"
+  fullscreen_enter: "全屏模式（按 %{key} 或 Esc 退出）"
   fullscreen_exit: "已退出全屏模式"
   pipeline_disabled: "流水线功能已禁用"
   pipeline_zen: "禅模式下流水线面板已隐藏"
@@ -755,11 +755,11 @@ time:
 
 # Tooltips
 tooltip:
-  fullscreen_exit: "退出全屏 (F10 或 Esc)"
-  fullscreen_enter: "全屏 (F10)"
-  settings: "设置 (Ctrl+,)"
+  fullscreen_exit: "退出全屏 (%{key} 或 Esc)"
+  fullscreen_enter: "全屏 (%{key})"
+  settings: "设置 (%{key})"
   recent_items: "点击查看最近文件和文件夹\nShift+点击在后台打开"
-  about_help: "关于/帮助 (F1)"
+  about_help: "关于/帮助 (%{key})"
   git_branch: "当前 Git 分支"
   new_tab: "新标签页"
   close_tab: "关闭标签页"
@@ -788,7 +788,7 @@ welcome:
   label:
     theme: "主题"
     language: "语言"
-  line_width_hint: "限制文本行的最大宽度。在禅模式（F11）下设置一个数值以居中显示文本。"
+  line_width_hint: "限制文本行的最大宽度。在禅模式（%{key}）下设置一个数值以居中显示文本。"
 
 # Terminal panel
 terminal:
