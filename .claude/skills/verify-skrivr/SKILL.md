@@ -159,6 +159,7 @@ gitignored.
 | `doctor.sh <run>` | read-only health check; exits non-zero on any `FAIL` |
 | `keys.sh <run> step…` | focus the window and send keys, text, chords and window-relative clicks |
 | `shot.sh <run> <name>` | screenshot the window into `evidence/` |
+| `scroll.sh <run> <x>,<y> <dy> <events>` | trackpad-style pixel scroll at a window point; negative `dy` moves toward the end. 10 events of `-20` is 200 pt, which should move a Raw view about 6 lines at the default size |
 | `cleanup.sh <run>` | stop our instance and delete scratch files; evidence is kept |
 | `winid.swift <pid>` | `swift winid.swift <pid>` prints `id x y w h title` for each window the pid owns |
 

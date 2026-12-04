@@ -534,7 +534,14 @@ impl KeyBinding {
                 && input.modifiers.alt == self.modifiers.alt
         };
 
-        mods_match && input.key_pressed(key)
+        // `=` and `+` share a key on US layouts, but Swedish, German and other
+        // layouts have an unshifted `+` key and put `=` on Shift+0. A binding
+        // to `=` (the zoom-in default) therefore also accepts `+`, as egui's
+        // own zoom shortcut does; otherwise Cmd++ does nothing there.
+        let pressed = input.key_pressed(key)
+            || (self.key == KeyCode::Equals && input.key_pressed(egui::Key::Plus));
+
+        mods_match && pressed
     }
 
     /// Get the display string for this binding (e.g., "Ctrl+S")

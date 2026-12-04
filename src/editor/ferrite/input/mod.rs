@@ -4,7 +4,6 @@
 //! including character insertion, cursor movement, text deletion, selection, and scrolling.
 
 pub mod keyboard;
-mod mouse;
 
 use egui::Event;
 
@@ -21,8 +20,6 @@ pub enum InputResult {
     CursorMoved,
     /// Text was modified (insert/delete).
     TextChanged,
-    /// The view scrolled (mouse wheel, etc.) without cursor movement.
-    ViewScrolled,
 }
 
 /// Handles keyboard and mouse input for the editor.
@@ -67,11 +64,6 @@ impl InputHandler {
                 modifiers,
                 ..
             } => keyboard::handle_key_press(*key, modifiers, buffer, cursor, view),
-
-            // Mouse wheel scrolling (Shift+scroll = horizontal scroll)
-            Event::MouseWheel {
-                delta, modifiers, ..
-            } => mouse::handle_mouse_wheel(buffer, view, *delta, modifiers),
 
             _ => InputResult::NoChange,
         }
@@ -124,11 +116,6 @@ impl InputHandler {
             } => {
                 keyboard::handle_key_press_with_selection(*key, modifiers, buffer, selection, view)
             }
-
-            // Mouse wheel scrolling (Shift+scroll = horizontal scroll)
-            Event::MouseWheel {
-                delta, modifiers, ..
-            } => mouse::handle_mouse_wheel(buffer, view, *delta, modifiers),
 
             _ => InputResult::NoChange,
         }

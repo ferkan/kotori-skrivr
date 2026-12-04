@@ -2662,13 +2662,18 @@ impl FerriteEditor {
                 let step = crate::config::Settings::DOCUMENT_ZOOM_STEP;
                 self.pending_zoom_gesture = Some(if zoom_in { step } else { 1.0 / step });
             } else {
+                // The one place the wheel scrolls this editor. egui's
+                // smoothed delta is in points and is exactly what a
+                // ScrollArea moves, so the Raw view scrolls at the same speed
+                // and with the same easing as the Rendered and Split views.
+                // egui has already turned Shift+wheel into a horizontal delta.
                 let scroll_delta = ui.input(|i| i.smooth_scroll_delta);
                 if scroll_delta.y.abs() > 0.01 {
-                    // smooth_scroll_delta is already in points (pixel-equivalent units)
-                    // Just apply sensitivity multiplier (scroll_lines = 3.0 is typical)
-                    let scroll_lines = 3.0;
-                    let scroll_amount = -scroll_delta.y * scroll_lines;
-                    self.view.scroll_by(scroll_amount, total_lines);
+                    self.view.scroll_by(-scroll_delta.y, total_lines);
+                }
+                if scroll_delta.x.abs() > 0.01 {
+                    let x = (self.view.horizontal_scroll() - scroll_delta.x).max(0.0);
+                    self.view.set_horizontal_scroll(x);
                 }
             }
         }
@@ -2689,12 +2694,11 @@ impl FerriteEditor {
             let events: Vec<egui::Event> = ui.input(|i| i.events.clone());
 
             for event in &events {
-                // Skip MouseWheel events when pointer is not over the editor
-                // or when Ctrl is held (Ctrl+scroll = zoom, handled above).
-                if let egui::Event::MouseWheel { modifiers, .. } = event {
-                    if !pointer_over_editor || modifiers.command {
-                        continue;
-                    }
+                // Wheel scrolling and Cmd+wheel zoom are handled once, above,
+                // from egui's smoothed delta. Handling the raw events here
+                // too scrolled a second time, unsmoothed and many times faster.
+                if matches!(event, egui::Event::MouseWheel { .. }) {
+                    continue;
                 }
 
                 // Handle IME events first (for CJK input)
@@ -3049,10 +3053,6 @@ impl FerriteEditor {
                             self.primary_selection().head.line,
                             self.buffer.line_count(),
                         );
-                    }
-                    InputResult::ViewScrolled => {
-                        // View scrolled (mouse wheel) - no cursor adjustment needed
-                        // The view has already been updated by the input handler
                     }
                     InputResult::NoChange => {}
                 }
