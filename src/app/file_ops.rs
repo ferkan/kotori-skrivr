@@ -888,22 +888,14 @@ impl FerriteApp {
     /// Build status-bar text for LSP (compact) and optional hover detail.
     ///
     /// Only shows servers that have been started (on demand) rather than
-    /// scanning the workspace for potential servers each frame.
-    pub(crate) fn lsp_status_bar_text(&self) -> (String, String) {
+    /// scanning the workspace for potential servers each frame. `None` when
+    /// none is running (LSP off, or nothing started yet): a writer never needs
+    /// to be told about language servers they are not using.
+    pub(crate) fn lsp_status_bar_text(&self) -> Option<(String, String)> {
         use crate::lsp::state::ServerStatus;
 
-        if !self.state.settings.lsp_enabled {
-            return (
-                "LSP: Disabled".to_string(),
-                "Language servers are disabled in Settings.".to_string(),
-            );
-        }
-
-        if self.lsp_status_by_server.is_empty() {
-            return (
-                "LSP".to_string(),
-                "No language servers running. Servers start on demand when you open a supported file.".to_string(),
-            );
+        if !self.state.settings.lsp_enabled || self.lsp_status_by_server.is_empty() {
+            return None;
         }
 
         let mut keys: Vec<&String> = self.lsp_status_by_server.keys().collect();
@@ -926,7 +918,7 @@ impl FerriteApp {
             }
         }
         let summary = format!("LSP {}", parts.join(" · "));
-        (summary, detail.trim_end().to_string())
+        Some((summary, detail.trim_end().to_string()))
     }
 
     /// Force an immediate session save (bypasses throttling).

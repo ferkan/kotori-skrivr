@@ -4215,11 +4215,9 @@ impl AppState {
         let detected_encoding = tab.current_encoding;
         let opened_view_mode = tab.view_mode;
         self.next_tab_id += 1;
-        self.tabs.push(tab);
-        let new_index = self.tabs.len() - 1;
+        let new_index = self.place_opened_tab(tab, focus);
 
         if focus {
-            self.active_tab_index = new_index;
             info!(
                 "Opened file: {} (encoding: {}, auto-save: {}, view_mode: {:?})",
                 path.display(),
@@ -4244,6 +4242,30 @@ impl AppState {
         self.save_settings_if_dirty();
 
         Ok(new_index)
+    }
+
+    /// Put a newly opened document tab in the tab strip and return its index.
+    ///
+    /// When it opens in focus and the active tab is an untouched, empty
+    /// Untitled tab, the file takes that tab's place instead of opening next
+    /// to it: the placeholder only exists because a window needs a tab, and
+    /// leaving it behind cluttered every launch that opened a file.
+    fn place_opened_tab(&mut self, tab: Tab, focus: bool) -> usize {
+        let placeholder = focus
+            .then_some(self.active_tab_index)
+            .filter(|&i| self.tabs.get(i).is_some_and(|t| !t.is_special() && t.is_empty_untitled()));
+        let index = if let Some(i) = placeholder {
+            let old = std::mem::replace(&mut self.tabs[i], tab);
+            self.recovery_conflicts.remove(&old.id);
+            i
+        } else {
+            self.tabs.push(tab);
+            self.tabs.len() - 1
+        };
+        if focus {
+            self.active_tab_index = index;
+        }
+        index
     }
 
     /// Create a loading-placeholder tab for a large file.
@@ -6669,6 +6691,41 @@ mod tests {
     }
 
     #[test]
+    fn opened_file_replaces_the_empty_untitled_placeholder_only() {
+        let file_tab = |state: &mut AppState, name: &str| {
+            let id = state.next_tab_id;
+            state.next_tab_id += 1;
+            Tab::with_file_bytes_and_settings(id, PathBuf::from(name), b"# hi".to_vec(), false, ViewMode::Raw)
+        };
+
+        // Fresh window: the file takes the placeholder's place.
+        let mut state = AppState::with_settings(Settings::default());
+        let tab = file_tab(&mut state, "/tmp/a.md");
+        assert_eq!(state.place_opened_tab(tab, true), 0);
+        assert_eq!(state.tab_count(), 1);
+        assert_eq!(state.active_tab().unwrap().path, Some(PathBuf::from("/tmp/a.md")));
+
+        // A second file opens beside it.
+        let tab = file_tab(&mut state, "/tmp/b.md");
+        assert_eq!(state.place_opened_tab(tab, true), 1);
+        assert_eq!(state.tab_count(), 2);
+
+        // An Untitled tab with text in it is kept.
+        let mut state = AppState::with_settings(Settings::default());
+        state.tabs[0].set_content("draft".to_string());
+        let tab = file_tab(&mut state, "/tmp/a.md");
+        state.place_opened_tab(tab, true);
+        assert_eq!(state.tab_count(), 2);
+
+        // A background open never replaces the tab the user is looking at.
+        let mut state = AppState::with_settings(Settings::default());
+        let tab = file_tab(&mut state, "/tmp/a.md");
+        state.place_opened_tab(tab, false);
+        assert_eq!(state.tab_count(), 2);
+        assert!(state.active_tab().unwrap().is_empty_untitled());
+    }
+
+    #[test]
     fn test_open_welcome_on_empty_launch_replaces_placeholder_tab() {
         let mut state = AppState::with_settings(Settings::default());
         assert_eq!(state.tab_count(), 1);
@@ -7875,7 +7932,8 @@ mod tests {
 
         assert!(result.is_ok());
         let new_index = result.unwrap();
-        assert_eq!(state.tab_count(), initial_tab_count + 1);
+        // The fresh window's empty Untitled placeholder is replaced, not kept.
+        assert_eq!(state.tab_count(), initial_tab_count);
         assert_eq!(state.active_tab_index(), new_index); // Should be focused
         assert_eq!(state.active_tab().unwrap().content, "# Test Content");
     }

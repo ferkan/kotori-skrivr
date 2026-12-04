@@ -462,17 +462,17 @@ impl FerriteApp {
                         }
                     }
 
-                    // Add separator between left and right sections
-                    ui.separator();
-
-                    // LSP status (compact; hover for per-server detail)
-                    let (lsp_summary, lsp_detail) = self.lsp_status_bar_text();
-                    ui.label(
-                        egui::RichText::new(lsp_summary)
-                            .small()
-                            .color(status_accent),
-                    )
-                    .on_hover_text(lsp_detail);
+                    // LSP status (compact; hover for per-server detail),
+                    // only while a language server is running.
+                    if let Some((lsp_summary, lsp_detail)) = self.lsp_status_bar_text() {
+                        ui.separator();
+                        ui.label(
+                            egui::RichText::new(lsp_summary)
+                                .small()
+                                .color(status_accent),
+                        )
+                        .on_hover_text(lsp_detail);
+                    }
 
                     // Diagnostic counts (errors/warnings across all files)
                     let (err_count, warn_count) = self.state.diagnostics.counts();
