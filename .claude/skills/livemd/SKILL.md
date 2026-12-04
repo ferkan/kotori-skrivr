@@ -181,6 +181,14 @@ scale `FontId::size`; do not try to emulate weight with color.
 blockquote markers, list bullets/numbers, fenced code blocks (dimmed fence
 lines, mono body), link text with hidden URL.
 
+**Block prefixes are shown, not hidden.** List prefixes (indent, bullet or
+number, task box) and blockquote `>` are `SpanRole::Text` with
+`InlineStyle::block_marker`, drawn muted at the marker alpha. The display
+string can only be a selection of source bytes, so a hidden prefix cannot be
+replaced by a drawn bullet or quote bar; hiding them deleted the list numbers
+and left bullets and quotes unmarked (fixed 2026-12). Only inline markers
+(`**`, `` ` ``, `~~`, link syntax) and heading `#` are hidden.
+
 **Out (deliberately, do not build these yet):** tables, images rendered inline,
 footnotes, math, wikilinks, embedded HTML. They need block-level layout that
 this per-line model cannot express, and forcing them in will compromise the

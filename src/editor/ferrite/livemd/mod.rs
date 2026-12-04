@@ -98,4 +98,10 @@ pub struct InlineStyle {
     pub link: bool,
     pub heading: Option<u8>,
     pub blockquote: bool,
+    /// A block prefix that stays on screen, muted: list bullets and numbers
+    /// (with their indent and any task box) and blockquote `>`. The line
+    /// model can hide source bytes but not draw a substitute glyph, so hiding
+    /// these left list items with no bullet, ordered lists with no numbers,
+    /// and quotes with no sign of being quotes.
+    pub block_marker: bool,
 }

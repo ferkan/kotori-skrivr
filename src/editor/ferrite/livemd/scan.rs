@@ -44,9 +44,10 @@ pub fn scan_line(text: &str, ctx: BlockContext) -> Vec<StyleSpan> {
             range: 0..bq_end,
             style: InlineStyle {
                 blockquote: true,
+                block_marker: true,
                 ..Default::default()
             },
-            role: SpanRole::Marker,
+            role: SpanRole::Text,
         });
         pos = bq_end;
     }
@@ -70,9 +71,10 @@ pub fn scan_line(text: &str, ctx: BlockContext) -> Vec<StyleSpan> {
             range: pos..pos + marker_len,
             style: InlineStyle {
                 blockquote,
+                block_marker: true,
                 ..Default::default()
             },
-            role: SpanRole::Marker,
+            role: SpanRole::Text,
         });
         pos += marker_len;
     }
@@ -141,23 +143,42 @@ fn scan_heading_prefix(s: &str) -> Option<(usize, u8)> {
 }
 
 /// Recognizes a list bullet ("- ", "* ", "+ ") or ordered marker ("1. ", "2) ").
+/// Recognizes a list item prefix: leading indent (spaces or tabs, for nested
+/// items), a bullet (`-`, `*`, `+`) or number (`1.`, `1)`) and its space, and
+/// a following task box (`[ ] `, `[x] `, `[X] `). Returns its byte length.
 fn scan_list_prefix(s: &str) -> Option<usize> {
     let bytes = s.as_bytes();
-    if bytes.len() >= 2
-        && (bytes[0] == b'-' || bytes[0] == b'*' || bytes[0] == b'+')
-        && bytes[1] == b' '
+    let indent = bytes.iter().take_while(|b| **b == b' ' || **b == b'\t').count();
+    let rest = &bytes[indent..];
+    let marker = if rest.len() >= 2
+        && (rest[0] == b'-' || rest[0] == b'*' || rest[0] == b'+')
+        && rest[1] == b' '
     {
-        return Some(2);
-    }
-    let mut n = 0;
-    while n < bytes.len() && bytes[n].is_ascii_digit() {
-        n += 1;
-    }
-    if n > 0 && n < bytes.len() && (bytes[n] == b'.' || bytes[n] == b')')
-        && n + 1 < bytes.len() && bytes[n + 1] == b' ' {
-            return Some(n + 2);
+        2
+    } else {
+        let n = rest.iter().take_while(|b| b.is_ascii_digit()).count();
+        if n > 0
+            && n + 1 < rest.len()
+            && (rest[n] == b'.' || rest[n] == b')')
+            && rest[n + 1] == b' '
+        {
+            n + 2
+        } else {
+            return None;
         }
-    None
+    };
+    let after = &rest[marker..];
+    let task = if after.len() >= 4
+        && after[0] == b'['
+        && matches!(after[1], b' ' | b'x' | b'X')
+        && after[2] == b']'
+        && after[3] == b' '
+    {
+        4
+    } else {
+        0
+    };
+    Some(indent + marker + task)
 }
 
 // ---------------------------------------------------------------------
@@ -643,30 +664,49 @@ mod tests {
     #[test]
     fn blockquote_marker() {
         let spans = scan("> quoted text");
-        assert_eq!(spans[0].role, SpanRole::Marker);
-        assert!(spans[0].style.blockquote);
+        // Shown, muted: with no quote bar to stand in for it, a hidden ">"
+        // left nothing marking the line as a quote.
+        assert_eq!(spans[0].role, SpanRole::Text);
+        assert!(spans[0].style.blockquote && spans[0].style.block_marker);
         assert_eq!(&"> quoted text"[spans[0].range.clone()], "> ");
     }
 
     #[test]
     fn nested_blockquote_marker() {
         let spans = scan("> > deeper");
-        assert_eq!(spans[0].role, SpanRole::Marker);
+        assert_eq!(spans[0].role, SpanRole::Text);
         assert_eq!(&"> > deeper"[spans[0].range.clone()], "> > ");
     }
 
+    /// List prefixes stay on screen (muted): hiding them left items with no
+    /// bullet and ordered lists with no numbers.
     #[test]
     fn list_bullet_dash() {
         let spans = scan("- item one");
-        assert_eq!(spans[0].role, SpanRole::Marker);
+        assert_eq!(spans[0].role, SpanRole::Text);
+        assert!(spans[0].style.block_marker);
         assert_eq!(&"- item one"[spans[0].range.clone()], "- ");
     }
 
     #[test]
     fn ordered_list_marker() {
         let spans = scan("1. first item");
-        assert_eq!(spans[0].role, SpanRole::Marker);
+        assert_eq!(spans[0].role, SpanRole::Text);
+        assert!(spans[0].style.block_marker);
         assert_eq!(&"1. first item"[spans[0].range.clone()], "1. ");
+    }
+
+    #[test]
+    fn nested_and_task_list_prefixes_are_one_muted_span() {
+        for (line, prefix) in [("  - nested", "  - "), ("- [x] done", "- [x] "), ("\t2) [ ] todo", "\t2) [ ] ")] {
+            let spans = scan(line);
+            assert!(spans[0].style.block_marker, "{line:?}");
+            assert_eq!(spans[0].role, SpanRole::Text, "{line:?}");
+            assert_eq!(&line[spans[0].range.clone()], prefix, "{line:?}");
+        }
+        // Not a list: no space after the bullet, or an emphasis star.
+        assert!(!scan("-dash")[0].style.block_marker);
+        assert!(!scan("*em*")[0].style.block_marker);
     }
 
     #[test]

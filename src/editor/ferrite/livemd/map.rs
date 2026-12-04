@@ -388,9 +388,9 @@ mod tests {
 
     #[test]
     fn adjacent_hidden_runs_collapse_to_earliest_start() {
-        // Blockquote marker directly followed by a bold-open marker with
-        // no visible text between them: "> **bold**"
-        let line = "> **bold**";
+        // Heading marker directly followed by a bold-open marker with
+        // no visible text between them: "# **bold**"
+        let line = "# **bold**";
         let map = map_for(line);
         assert_eq!(map.display_string(), "bold");
         // Both hidden runs collapse to display col 0; earliest wins (the

@@ -103,9 +103,12 @@ pub fn text_format_for(
         line_height_px
     };
 
+    // List bullets/numbers and quote `>` read as structure, not content:
+    // shown, but at the same muted strength as a revealed inline marker.
+    let color = if style.block_marker { dim(body_color) } else { body_color };
     let mut format = TextFormat {
         font_id,
-        color: body_color,
+        color,
         line_height: Some(effective_line_height),
         ..Default::default()
     };
@@ -321,6 +324,20 @@ mod tests {
         // at the marker's (reduced) alpha and expecting an exact match.
         let expected = Color32::from_rgba_unmultiplied(BODY.r(), BODY.g(), BODY.b(), marker.color.a());
         assert_eq!(marker.color, expected);
+    }
+
+    /// A list bullet or quote `>` is drawn as muted as a revealed marker,
+    /// so structure recedes behind content without disappearing.
+    #[test]
+    fn block_marker_text_is_muted_like_a_marker() {
+        let plain = InlineStyle::default();
+        let prefix = InlineStyle { block_marker: true, ..Default::default() };
+        let content = text_format_for(&plain, &EditorFont::Inter, BASE_SIZE, BODY, CODE_BG, LINE_HEIGHT, false);
+        let bullet = text_format_for(&prefix, &EditorFont::Inter, BASE_SIZE, BODY, CODE_BG, LINE_HEIGHT, false);
+        let marker = marker_format_for(&plain, &EditorFont::Inter, BASE_SIZE, BODY, CODE_BG, LINE_HEIGHT, false);
+        assert!(bullet.color.a() < content.color.a());
+        assert_eq!(bullet.color, marker.color);
+        assert_eq!(bullet.font_id, content.font_id);
     }
 
     #[test]
