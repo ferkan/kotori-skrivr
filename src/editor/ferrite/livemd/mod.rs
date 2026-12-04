@@ -8,6 +8,8 @@
 //! `TextFormat` mapping) and wires this module into the editor render loop.
 
 pub mod block;
+#[cfg(test)]
+mod bounded_check;
 pub mod map;
 pub mod scan;
 pub mod style;
