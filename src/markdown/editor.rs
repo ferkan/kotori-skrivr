@@ -2008,7 +2008,7 @@ fn render_node_with_structural_keys(
                 // Other HTML blocks - show with subtle indicator
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("Â«HTMLÂ»")
+                        RichText::new("\u{AB}HTML\u{BB}")
                             .color(colors.quote_text)
                             .small()
                             .italics(),
@@ -2224,7 +2224,7 @@ fn render_node(
                 // Other HTML blocks - show with subtle indicator
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("Â«HTMLÂ»")
+                        RichText::new("\u{AB}HTML\u{BB}")
                             .color(colors.quote_text)
                             .small()
                             .italics(),
@@ -5044,9 +5044,12 @@ fn extract_paragraph_content(source: &str, start_line: usize, end_line: usize) -
     let lines: Vec<&str> = source.lines().collect();
     if start_line > 0 && start_line <= lines.len() {
         let end = end_line.min(lines.len());
+        // A paragraph inside a blockquote is shown and edited without its
+        // `>` markers: the quote bar stands for them, and
+        // `update_source_range` puts them back on every line.
         lines[(start_line - 1)..end]
             .iter()
-            .map(|s| s.to_string())
+            .map(|s| s[quote_prefix(s).len()..].to_string())
             .collect::<Vec<_>>()
             .join("\n")
     } else {
@@ -6268,9 +6271,29 @@ fn update_source_range(source: &mut String, start_line: usize, end_line: usize, 
             }
         }
 
-        // Get the prefix from the original first line (to preserve list markers)
         let original_first_line = lines.get(start_line - 1).unwrap_or(&"");
-        let (prefix, _) = extract_line_prefix(original_first_line);
+
+        // Quoted text: every line of the block carries the full (possibly
+        // nested) quote marker, so the edit stays inside the quote.
+        let quote = quote_prefix(original_first_line);
+        let quote_prefix_owned;
+        let prefix = if quote.is_empty() {
+            // Get the prefix from the original first line (to preserve list markers)
+            extract_line_prefix(original_first_line).0
+        } else {
+            quote_prefix_owned = quote.to_string();
+            for content_line in new_content.lines() {
+                new_lines.push(format!("{quote_prefix_owned}{content_line}"));
+            }
+            if new_content.lines().next().is_none() {
+                new_lines.push(quote_prefix_owned.trim_end().to_string());
+            }
+            for line in lines.iter().skip(end_line) {
+                new_lines.push((*line).to_string());
+            }
+            *source = new_lines.join("\n");
+            return;
+        };
 
         // The new content - first line gets the original prefix
         let content_lines: Vec<&str> = new_content.lines().collect();
@@ -6302,6 +6325,28 @@ fn update_source_range(source: &mut String, start_line: usize, end_line: usize, 
         }
 
         *source = new_lines.join("\n");
+    }
+}
+
+/// The leading blockquote markers of a line (`"> "`, `"> > "`, `">"`), each
+/// optionally preceded by up to three spaces as CommonMark allows. Empty when
+/// the line is not quoted.
+fn quote_prefix(line: &str) -> &str {
+    let bytes = line.as_bytes();
+    let mut end = 0;
+    loop {
+        let mut i = end;
+        while i < bytes.len() && i - end < 3 && bytes[i] == b' ' {
+            i += 1;
+        }
+        if bytes.get(i) != Some(&b'>') {
+            return &line[..end];
+        }
+        i += 1;
+        if bytes.get(i) == Some(&b' ') {
+            i += 1;
+        }
+        end = i;
     }
 }
 
@@ -6554,6 +6599,29 @@ pub fn cleanup_rendered_editor_memory(ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn quoted_paragraph_is_shown_without_markers_and_edited_inside_the_quote() {
+        use super::{extract_paragraph_content, update_source_range};
+        let mut source = "# Q\n\n> one\n> two\n\n> > deep\nafter".to_string();
+        assert_eq!(extract_paragraph_content(&source, 3, 4), "one\ntwo");
+        assert_eq!(extract_paragraph_content(&source, 6, 6), "deep");
+
+        update_source_range(&mut source, 3, 4, "one!\ntwo\nthree");
+        assert_eq!(source, "# Q\n\n> one!\n> two\n> three\n\n> > deep\nafter");
+        update_source_range(&mut source, 7, 7, "deeper");
+        assert_eq!(source, "# Q\n\n> one!\n> two\n> three\n\n> > deeper\nafter");
+        // An unchanged round-trip leaves the source byte-identical.
+        let before = source.clone();
+        let text = extract_paragraph_content(&source, 3, 5);
+        update_source_range(&mut source, 3, 5, &text);
+        assert_eq!(source, before);
+        // Unquoted paragraphs are untouched by the quote handling.
+        let mut plain = "a\nb".to_string();
+        assert_eq!(extract_paragraph_content(&plain, 1, 2), "a\nb");
+        update_source_range(&mut plain, 1, 2, "a\nc");
+        assert_eq!(plain, "a\nc");
+    }
+
     /// Rendered mode and live inline mode must agree on heading sizes, or the
     /// document visibly resizes when the user switches view. This guards the
     /// specific regression of a surface re-introducing its own local ramp.
