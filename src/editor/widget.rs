@@ -146,6 +146,13 @@ pub struct EditorOutput {
     pub content_height: f32,
     /// Current Vim mode label (None when Vim mode is disabled).
     pub vim_mode_label: Option<&'static str>,
+    /// A Ctrl/Cmd+scroll zoom gesture over the editor, as a multiplier to
+    /// apply to the document zoom (`>1.0` in, `<1.0` out).
+    ///
+    /// Reported rather than applied: zoom is a setting the app owns, and
+    /// applying it here would mean reaching for egui's global zoom factor,
+    /// which scales the whole UI rather than the document.
+    pub zoom_gesture: Option<f32>,
 }
 
 /// Search match highlight information.
@@ -941,6 +948,9 @@ impl<'a> EditorWidget<'a> {
         let vim_mode_label = editor.vim_mode().map(|m| m.label());
 
         // Store the editor back
+        // Drained before the editor is handed back to storage.
+        let zoom_gesture = editor.take_pending_zoom_gesture();
+
         ui.ctx().data_mut(|data| {
             let storage = data.get_temp_mut_or_default::<FerriteEditorStorage>(egui::Id::NULL);
             storage.editors.insert(tab_id, editor);
@@ -959,6 +969,7 @@ impl<'a> EditorWidget<'a> {
             viewport_height: viewport_height_val,
             content_height: content_height_val,
             vim_mode_label,
+            zoom_gesture,
         }
     }
 }

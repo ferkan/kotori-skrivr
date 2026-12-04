@@ -400,14 +400,59 @@ impl FerriteApp {
                 self.state.mark_settings_dirty();
             }
             KeyboardAction::ZoomIn => {
-                egui::gui_zoom::zoom_in(ctx);
+                self.zoom_document_in();
             }
             KeyboardAction::ZoomOut => {
-                egui::gui_zoom::zoom_out(ctx);
+                self.zoom_document_out();
             }
             KeyboardAction::ResetZoom => {
-                ctx.set_zoom_factor(1.0);
+                self.zoom_document_reset();
             }
         });
+    }
+
+    /// Scale the document zoom by `factor`, clamped to the allowed range.
+    ///
+    /// This is the only way zoom changes. It deliberately never touches
+    /// `egui::Context::set_zoom_factor` / `egui::gui_zoom`, which scale the
+    /// entire UI — ribbon, sidebar, status bar and dialogs included. Zoom here
+    /// means "make the document bigger", so it lands on the editor body size
+    /// and nothing else (see the funnel in `central_panel.rs`).
+    pub(crate) fn scale_document_zoom(&mut self, factor: f32) {
+        let current = self.state.settings.document_zoom;
+        let next = (current * factor).clamp(
+            crate::config::Settings::MIN_DOCUMENT_ZOOM,
+            crate::config::Settings::MAX_DOCUMENT_ZOOM,
+        );
+        // Bail before marking settings dirty when already at a rail, so
+        // holding the shortcut at maximum zoom doesn't queue a config write
+        // per keypress.
+        if (next - current).abs() <= f32::EPSILON {
+            return;
+        }
+        self.state.settings.document_zoom = next;
+        self.state.mark_settings_dirty();
+    }
+
+    /// Zoom the document in by one step.
+    pub(crate) fn zoom_document_in(&mut self) {
+        self.scale_document_zoom(crate::config::Settings::DOCUMENT_ZOOM_STEP);
+    }
+
+    /// Zoom the document out by one step.
+    pub(crate) fn zoom_document_out(&mut self) {
+        self.scale_document_zoom(1.0 / crate::config::Settings::DOCUMENT_ZOOM_STEP);
+    }
+
+    /// Reset the document to the configured font size.
+    ///
+    /// Resets zoom only — `font_size` is the user's setting and is never
+    /// written by a zoom gesture.
+    pub(crate) fn zoom_document_reset(&mut self) {
+        if (self.state.settings.document_zoom - 1.0).abs() <= f32::EPSILON {
+            return;
+        }
+        self.state.settings.document_zoom = 1.0;
+        self.state.mark_settings_dirty();
     }
 }

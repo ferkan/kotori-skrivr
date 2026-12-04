@@ -198,6 +198,13 @@ pub struct FerriteEditor {
     /// Last zoom factor seen - used to invalidate cache when Ctrl+scroll zoom changes.
     /// Cached galleys are tied to pixels_per_point; stale galleys render as garbled text.
     pub(crate) last_zoom_factor: f32,
+    /// A Ctrl/Cmd+scroll zoom gesture over this editor, as a multiplier to
+    /// apply to the document zoom, awaiting collection by the caller.
+    ///
+    /// Detected here because this is where the "is the pointer actually over
+    /// the editor" test lives, but applied by the app, which owns the setting.
+    /// Drained by [`Self::take_pending_zoom_gesture`].
+    pub(crate) pending_zoom_gesture: Option<f32>,
     // ─────────────────────────────────────────────────────────────────────────
     // Cursor Blink
     // ─────────────────────────────────────────────────────────────────────────
@@ -309,6 +316,7 @@ impl FerriteEditor {
             // Font tracking
             last_font_generation: fonts::font_generation(),
             last_zoom_factor: 1.0,
+            pending_zoom_gesture: None,
             // Cursor blink defaults
             cursor_blink_instant: std::time::Instant::now(),
             cursor_visible: true,
@@ -383,6 +391,7 @@ impl FerriteEditor {
             // Font tracking
             last_font_generation: fonts::font_generation(),
             last_zoom_factor: 1.0,
+            pending_zoom_gesture: None,
             // Cursor blink defaults
             cursor_blink_instant: std::time::Instant::now(),
             cursor_visible: true,
@@ -458,6 +467,15 @@ impl FerriteEditor {
     #[must_use]
     pub fn font_size(&self) -> f32 {
         self.font_size
+    }
+
+    /// Takes the pending Ctrl/Cmd+scroll zoom gesture, if one was made this
+    /// frame, as a multiplier to apply to the document zoom.
+    ///
+    /// Taking rather than reading: the gesture must fire once, and this editor
+    /// has no way to know whether the caller acted on it.
+    pub fn take_pending_zoom_gesture(&mut self) -> Option<f32> {
+        self.pending_zoom_gesture.take()
     }
 
     /// Sets the body line-height multiplier for rendering.
@@ -2637,11 +2655,12 @@ impl FerriteEditor {
             });
 
             if let Some(zoom_in) = ctrl_scroll_zoom {
-                if zoom_in {
-                    egui::gui_zoom::zoom_in(ui.ctx());
-                } else {
-                    egui::gui_zoom::zoom_out(ui.ctx());
-                }
+                // Recorded for the caller to apply to the document zoom, not
+                // applied here: this used to call `egui::gui_zoom`, which
+                // scales `pixels_per_point` and so zoomed the whole app shell
+                // along with the text. See `Settings::document_zoom`.
+                let step = crate::config::Settings::DOCUMENT_ZOOM_STEP;
+                self.pending_zoom_gesture = Some(if zoom_in { step } else { 1.0 / step });
             } else {
                 let scroll_delta = ui.input(|i| i.smooth_scroll_delta);
                 if scroll_delta.y.abs() > 0.01 {

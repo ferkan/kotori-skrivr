@@ -118,6 +118,14 @@ pub struct MarkdownEditorOutput {
     /// Wikilink target that was clicked (for navigation).
     /// When set, the caller should resolve this target to a file path and open it.
     pub wikilink_clicked: Option<String>,
+    /// A Ctrl/Cmd+scroll zoom gesture over the rendered view, as a multiplier
+    /// to apply to the document zoom (`>1.0` in, `<1.0` out).
+    ///
+    /// Reported rather than applied: this widget has no access to the settings
+    /// that own document zoom, and applying it here would mean reaching for
+    /// egui's global `zoom_factor`, which scales the whole UI. The caller
+    /// applies it via `scale_document_zoom`.
+    pub zoom_gesture: Option<f32>,
 }
 
 /// Maps a source line range to a rendered Y position range.
@@ -1020,6 +1028,8 @@ impl<'a> MarkdownEditor<'a> {
             viewport_height: scroll_output.inner_rect.height(),
             line_mappings: Vec::new(), // Raw mode doesn't need line mappings
             wikilink_clicked: None,    // Raw mode doesn't have clickable wikilinks
+            // Raw mode's Ctrl+scroll is handled by the Ferrite editor path.
+            zoom_gesture: None,
         }
     }
 
@@ -1128,12 +1138,12 @@ impl<'a> MarkdownEditor<'a> {
             None
         });
 
+        // Reported to the caller as a multiplier, not applied here — see
+        // `MarkdownEditorOutput::zoom_gesture`.
+        let mut zoom_gesture = None;
         if let Some(is_zoom_in) = ctrl_scroll_zoom {
-            if is_zoom_in {
-                egui::gui_zoom::zoom_in(ui.ctx());
-            } else {
-                egui::gui_zoom::zoom_out(ui.ctx());
-            }
+            let step = crate::config::Settings::DOCUMENT_ZOOM_STEP;
+            zoom_gesture = Some(if is_zoom_in { step } else { 1.0 / step });
             ui.input_mut(|i| {
                 i.smooth_scroll_delta = egui::Vec2::ZERO;
                 i.events.retain(|e| {
@@ -1842,6 +1852,7 @@ impl<'a> MarkdownEditor<'a> {
             viewport_height: scroll_output.inner_rect.height(),
             line_mappings,
             wikilink_clicked,
+            zoom_gesture,
         }
     }
 }

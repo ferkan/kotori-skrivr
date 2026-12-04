@@ -248,6 +248,9 @@ impl FerriteApp {
         let zen_mode = self.state.is_zen_mode();
         let deferred_format_action: Option<DeferredFormatAction> = None;
         let mut pending_wikilink_target: Option<String> = None;
+        // Deferred like the wikilink target: the rendered editor reports a
+        // zoom gesture from inside a borrow of `self.state`.
+        let mut pending_zoom_gesture: Option<f32> = None;
 
         let overlay_blocks_nav = self.quick_switcher.is_open()
             || self.command_palette.is_open()
@@ -741,8 +744,14 @@ impl FerriteApp {
                 // the single funnel every editor surface draws its body size
                 // from, so the correction lands everywhere at once — including
                 // the leading and inline-code sizes derived from it.
+                // `document_zoom` rides the same funnel, which is what keeps
+                // zoom document-only: everything downstream of here is the
+                // editing surface, so the chrome never sees it. The derived
+                // reading measure scales with it too, so a column cap stays
+                // the same character count at every zoom level.
                 let font_size = self.state.settings.font_size
-                    * crate::fonts::body_size_scale(&self.state.settings.font_family);
+                    * crate::fonts::body_size_scale(&self.state.settings.font_family)
+                    * self.state.settings.document_zoom;
                 let line_height = self.state.settings.line_height;
                 let font_family = self.state.settings.font_family.clone();
                 let word_wrap = self.state.settings.word_wrap;
@@ -1065,6 +1074,10 @@ impl FerriteApp {
                                 }
 
                                 let editor_output = editor.show(&mut editor_ui);
+
+                                if let Some(factor) = editor_output.zoom_gesture {
+                                    pending_zoom_gesture = Some(factor);
+                                }
 
                                 vim_label_for_status = editor_output.vim_mode_label;
                                 tab.last_scroll_anchor = (
@@ -1586,6 +1599,10 @@ impl FerriteApp {
 
                                     let editor_output = editor.show(&mut left_ui);
 
+                                    if let Some(factor) = editor_output.zoom_gesture {
+                                        pending_zoom_gesture = Some(factor);
+                                    }
+
                                     split_vim_label = editor_output.vim_mode_label;
 
                                     // Capture scroll metrics for sync scrolling
@@ -1962,6 +1979,10 @@ impl FerriteApp {
                                         // Handle wikilink navigation
                                         if let Some(target) = md_editor_output.wikilink_clicked {
                                             pending_wikilink_target = Some(target);
+                                        }
+
+                                        if let Some(factor) = md_editor_output.zoom_gesture {
+                                            pending_zoom_gesture = Some(factor);
                                         }
                                     }
                                 }
@@ -2446,6 +2467,10 @@ impl FerriteApp {
                                     if let Some(target) = editor_output.wikilink_clicked {
                                         pending_wikilink_target = Some(target);
                                     }
+
+                                    if let Some(factor) = editor_output.zoom_gesture {
+                                        pending_zoom_gesture = Some(factor);
+                                    }
                                 }
 
                                 // Recompute search matches when content changes in rendered editor
@@ -2609,6 +2634,10 @@ impl FerriteApp {
         // Handle wikilink navigation (deferred until after UI rendering completes)
         if let Some(target) = pending_wikilink_target {
             self.navigate_wikilink(&target);
+        }
+
+        if let Some(factor) = pending_zoom_gesture {
+            self.scale_document_zoom(factor);
         }
 
         // Return deferred format action to be handled after editor has captured selection
@@ -3397,9 +3426,9 @@ impl FerriteApp {
                 }
                 self.state.mark_settings_dirty();
             }
-            ShortcutCommand::ZoomIn => egui::gui_zoom::zoom_in(ctx),
-            ShortcutCommand::ZoomOut => egui::gui_zoom::zoom_out(ctx),
-            ShortcutCommand::ResetZoom => ctx.set_zoom_factor(1.0),
+            ShortcutCommand::ZoomIn => self.zoom_document_in(),
+            ShortcutCommand::ZoomOut => self.zoom_document_out(),
+            ShortcutCommand::ResetZoom => self.zoom_document_reset(),
             // Edit
             ShortcutCommand::Undo => self.handle_undo(),
             ShortcutCommand::Redo => self.handle_redo(),

@@ -22,7 +22,9 @@ pub(crate) fn handle_mouse_wheel(
     delta: egui::Vec2,
     modifiers: &egui::Modifiers,
 ) -> InputResult {
-    // Ctrl+scroll = zoom (handled by the editor widget via egui::gui_zoom)
+    // Ctrl/Cmd+scroll = document zoom, handled (and the event consumed) in
+    // `app/central_panel.rs` before the editor renders. Scrolling must not
+    // also happen, hence NoChange rather than falling through.
     if modifiers.command {
         return InputResult::NoChange;
     }

@@ -245,6 +245,19 @@ impl FerriteApp {
             // Disable repaint on widget change - this can cause constant repaints
             // when widgets move or IDs change
             options.repaint_on_widget_change = false;
+
+            // Zoom is a document gesture, not a UI gesture. egui's built-in
+            // Cmd/Ctrl +/- handler scales `zoom_factor`, i.e.
+            // `pixels_per_point`, which magnifies the whole shell — ribbon,
+            // sidebar, status bar, dialogs. That is not what zoom means in an
+            // editor, so we take the shortcut ourselves and apply it to the
+            // editor body size only (`Settings::document_zoom`).
+            //
+            // There is no matching switch for Cmd+scroll: egui 0.34 turns that
+            // into `InputState::zoom_delta` for widgets to consume and never
+            // touches `zoom_factor` itself, so the scroll gesture is ours to
+            // route (see `central_panel.rs`).
+            options.zoom_with_keyboard = false;
         });
 
         // Load session state BEFORE creating lock file so that

@@ -2063,6 +2063,16 @@ pub struct Settings {
     /// Font size for the editor (in points)
     pub font_size: f32,
 
+    /// Document zoom: a multiplier on the editor body size, independent of
+    /// `font_size`.
+    ///
+    /// Zoom deliberately does **not** touch egui's `zoom_factor`, which scales
+    /// the whole UI — chrome included. Ctrl/Cmd +/-/0 and Ctrl+scroll are
+    /// document gestures here, so they scale only the text being edited. It is
+    /// a separate value from `font_size` so that resetting zoom returns to the
+    /// user's configured size rather than overwriting it.
+    pub document_zoom: f32,
+
     /// Line height for editor body text, as a multiple of the font size.
     ///
     /// Pinned rather than left to the font's own metrics: Inter reports ~1.20
@@ -2585,6 +2595,7 @@ impl Default for Settings {
             // body face landed — 16 read small once the page was set in a
             // text serif rather than a UI grotesque.
             font_size: 18.0,
+            document_zoom: 1.0,
             line_height: crate::theme::typescale::DEFAULT_BODY_LINE_HEIGHT,
             font_family: EditorFont::default(),
             cjk_font_preference: CjkFontPreference::default(),
@@ -2931,6 +2942,12 @@ impl Settings {
     pub const MIN_FONT_SIZE: f32 = 8.0;
     /// Maximum allowed font size.
     pub const MAX_FONT_SIZE: f32 = 72.0;
+    /// Minimum document zoom.
+    pub const MIN_DOCUMENT_ZOOM: f32 = 0.5;
+    /// Maximum document zoom.
+    pub const MAX_DOCUMENT_ZOOM: f32 = 4.0;
+    /// Multiplicative step for one zoom-in/zoom-out gesture.
+    pub const DOCUMENT_ZOOM_STEP: f32 = 1.1;
     /// Minimum allowed tab size.
     pub const MIN_TAB_SIZE: u8 = 1;
     /// Maximum allowed tab size.
@@ -2995,6 +3012,17 @@ impl Settings {
         self.font_size = self
             .font_size
             .clamp(Self::MIN_FONT_SIZE, Self::MAX_FONT_SIZE);
+
+        // Clamp document zoom. A persisted NaN would otherwise poison every
+        // derived body size, so a non-finite value resets to 1.0 rather than
+        // clamping (`f32::clamp` panics on a NaN bound, and NaN input would
+        // propagate silently through the multiply at the body-size funnel).
+        if !self.document_zoom.is_finite() {
+            self.document_zoom = 1.0;
+        }
+        self.document_zoom = self
+            .document_zoom
+            .clamp(Self::MIN_DOCUMENT_ZOOM, Self::MAX_DOCUMENT_ZOOM);
 
         // Clamp line height
         self.line_height = self.line_height.clamp(
@@ -3723,6 +3751,35 @@ mod tests {
         settings.font_size = 100.0;
         settings.sanitize();
         assert_eq!(settings.font_size, Settings::MAX_FONT_SIZE);
+    }
+
+    #[test]
+    fn test_sanitize_document_zoom() {
+        let mut settings = Settings::default();
+        assert_eq!(settings.document_zoom, 1.0);
+
+        settings.document_zoom = 0.01;
+        settings.sanitize();
+        assert_eq!(settings.document_zoom, Settings::MIN_DOCUMENT_ZOOM);
+
+        settings.document_zoom = 50.0;
+        settings.sanitize();
+        assert_eq!(settings.document_zoom, Settings::MAX_DOCUMENT_ZOOM);
+
+        // A non-finite value resets rather than clamping: it would otherwise
+        // propagate through the body-size multiply and blank the editor.
+        settings.document_zoom = f32::NAN;
+        settings.sanitize();
+        assert_eq!(settings.document_zoom, 1.0);
+    }
+
+    #[test]
+    fn test_document_zoom_defaults_on_old_config() {
+        // A config written before document zoom existed must read back at 1.0,
+        // not 0.0 — which would collapse the editor body size to nothing.
+        let json = r#"{"theme": "dark", "font_size": 16.0}"#;
+        let settings: Settings = serde_json::from_str(json).unwrap();
+        assert_eq!(settings.document_zoom, 1.0);
     }
 
     #[test]
