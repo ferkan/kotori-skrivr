@@ -24,10 +24,12 @@ const CONFIG_FILE_NAME: &str = "config.json";
 const CONFIG_BACKUP_NAME: &str = "config.json.bak";
 
 /// Portable mode folder name (when present next to exe, enables portable mode)
+#[cfg(not(test))]
 const PORTABLE_DIR_NAME: &str = "portable";
 
 /// Environment variable for overriding the data directory.
 /// Used by PortableApps.com launcher and custom portable setups.
+#[cfg(not(test))]
 const DATA_DIR_ENV_VAR: &str = "FERRITE_DATA_DIR";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -46,6 +48,7 @@ const DATA_DIR_ENV_VAR: &str = "FERRITE_DATA_DIR";
 ///
 /// In portable mode, all configuration and data is stored in the resolved
 /// folder instead of the system's AppData/config directory.
+#[cfg(not(test))]
 fn get_portable_dir() -> Option<PathBuf> {
     // Priority 1: FERRITE_DATA_DIR env var (PortableApps.com / custom setups)
     if let Ok(dir) = std::env::var(DATA_DIR_ENV_VAR) {
@@ -109,15 +112,28 @@ fn get_portable_dir() -> Option<PathBuf> {
 /// println!("Config directory: {}", config_dir.display());
 /// ```
 pub fn get_config_dir() -> Result<PathBuf> {
-    // Check for portable mode first
-    if let Some(portable_dir) = get_portable_dir() {
-        return Ok(portable_dir);
+    // Tests must never touch the user's real data: config, session, instance
+    // lock and recovery files all resolve through here, and tests used to
+    // overwrite the real `config.json` with defaults on every `cargo test`.
+    #[cfg(test)]
+    {
+        let dir = std::env::temp_dir().join(format!("{}-test-{}", APP_NAME, std::process::id()));
+        std::fs::create_dir_all(&dir).map_err(|_| Error::ConfigDirNotFound)?;
+        Ok(dir)
     }
 
-    // Fall back to system config directory
-    dirs::config_dir()
-        .map(|base| base.join(APP_NAME))
-        .ok_or(Error::ConfigDirNotFound)
+    #[cfg(not(test))]
+    {
+        // Check for portable mode first
+        if let Some(portable_dir) = get_portable_dir() {
+            return Ok(portable_dir);
+        }
+
+        // Fall back to system config directory
+        dirs::config_dir()
+            .map(|base| base.join(APP_NAME))
+            .ok_or(Error::ConfigDirNotFound)
+    }
 }
 
 /// Get the full path to the configuration file.
@@ -590,8 +606,18 @@ mod tests {
         let settings = Settings::default();
         let result = save_config_silent(&settings);
 
-        // Result depends on whether we have write permissions
-        // Just verify it doesn't panic and returns a bool
-        assert!(result == true || result == false);
+        // Tests write to a per-process temp dir (see `get_config_dir`), which
+        // is always writable.
+        assert!(result);
+    }
+
+    #[test]
+    fn test_config_dir_is_isolated_from_user_data() {
+        let dir = get_config_dir().unwrap();
+        assert!(
+            dir.starts_with(std::env::temp_dir()),
+            "tests resolved the config dir to {}, outside the temp dir",
+            dir.display()
+        );
     }
 }
