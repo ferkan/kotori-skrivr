@@ -1,6 +1,6 @@
 //! Command palette overlay for quick command execution.
 //!
-//! Provides an Alt+Space searchable command launcher that shows recent
+//! Provides a searchable command launcher (Cmd+Shift+P on macOS, Alt+Space elsewhere) that shows recent
 //! commands first, with fuzzy search across all available actions.
 
 #![allow(clippy::collapsible_if)]
@@ -8,6 +8,7 @@
 use crate::app::commands::{all_palette_commands, PaletteCommand};
 use crate::config::{KeyboardShortcuts, ShortcutCommand};
 use crate::ui::icons::phosphor_rich_text;
+use rust_i18n::t;
 use eframe::egui::{self, Color32, Key, LayerId, Order, Pos2, RichText, Sense};
 use fuzzy_matcher::skim::SkimMatcherV2;
 use fuzzy_matcher::FuzzyMatcher;
@@ -248,15 +249,20 @@ impl CommandPalette {
                             });
                             ui.add_space(8.0);
                         } else {
-                            let mut prev_category: Option<&str> = None;
+                            let mut prev_category: Option<String> = None;
 
                             for (idx, result) in results.iter().enumerate() {
                                 let is_selected = idx == self.selected_index;
 
                                 // Category header (only when query is empty, grouped view)
                                 if self.query.is_empty() {
-                                    let cat = result.command.category();
-                                    if prev_category != Some(cat) {
+                                    let recent_label = t!("command_palette.recent");
+                                    let cat: &str = if result.is_recent {
+                                        recent_label.as_ref()
+                                    } else {
+                                        result.command.category()
+                                    };
+                                    if prev_category.as_deref() != Some(cat) {
                                         if prev_category.is_some() {
                                             ui.add_space(4.0);
                                         }
@@ -270,7 +276,7 @@ impl CommandPalette {
                                             );
                                         });
                                         ui.add_space(2.0);
-                                        prev_category = Some(cat);
+                                        prev_category = Some(cat.to_string());
                                     }
                                 }
 
@@ -469,6 +475,20 @@ impl CommandPalette {
                 });
             }
         }
+
+        // The grouped view prints a header whenever the category changes, so
+        // each category's commands must be contiguous; otherwise "View" and
+        // "Other" appeared two and three times. Keep first-seen category order.
+        let split = results.iter().position(|r| !r.is_recent).unwrap_or(results.len());
+        let mut rest = results.split_off(split);
+        let mut order: Vec<&'static str> = Vec::new();
+        for r in &rest {
+            if !order.contains(&r.command.category()) {
+                order.push(r.command.category());
+            }
+        }
+        rest.sort_by_key(|r| order.iter().position(|c| *c == r.command.category()));
+        results.extend(rest);
 
         results
     }

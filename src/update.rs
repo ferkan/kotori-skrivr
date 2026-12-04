@@ -12,7 +12,7 @@ use std::sync::mpsc;
 /// Set to `true` and point the two constants below at the Kotori Skrivr
 /// repository once releases are published. See [`spawn_update_check`] for why
 /// this is gated rather than left pointing at the upstream feed.
-const UPDATE_FEED_CONFIGURED: bool = false;
+pub const FEED_CONFIGURED: bool = false;
 
 const GITHUB_API: &str = "https://api.github.com/repos/OlaProeis/Kotori Skrivr/releases/latest";
 const GITHUB_RELEASES_PREFIX: &str = "https://github.com/OlaProeis/Kotori Skrivr/releases/";
@@ -176,7 +176,7 @@ pub fn spawn_update_check() -> mpsc::Receiver<UpdateCheckResult> {
     // Reporting "not configured" is the honest answer until a Kotori Skrivr
     // release feed exists; at that point, set the constants above and delete
     // this short-circuit.
-    if !UPDATE_FEED_CONFIGURED {
+    if !FEED_CONFIGURED {
         let _ = tx.send(UpdateCheckResult::Error(
             t!("settings.about.update_check_unavailable").to_string(),
         ));

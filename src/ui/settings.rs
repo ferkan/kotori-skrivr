@@ -744,129 +744,128 @@ impl SettingsPanel {
         ui.separator();
         ui.add_space(8.0);
 
-        // Check for Updates section
-        layout::section_heading(ui, t!("settings.about.updates").to_string());
+        // Updates appear once this build has a release feed to check
+        // (`update::FEED_CONFIGURED`). Until then the button could only
+        // ever end in a warning, which reads as something being broken.
+        if update::FEED_CONFIGURED {
+            // Check for Updates section
+            layout::section_heading(ui, t!("settings.about.updates").to_string());
 
-        match &self.update_state {
-            UpdateState::Idle => {
-                if ui
-                    .button(t!("settings.about.check_for_updates").to_string())
-                    .clicked()
-                {
-                    self.update_state = UpdateState::Checking;
-                    self.update_check_rx = Some(update::spawn_update_check());
+            match &self.update_state {
+                UpdateState::Idle => {
+                    if ui
+                        .button(t!("settings.about.check_for_updates").to_string())
+                        .clicked()
+                    {
+                        self.update_state = UpdateState::Checking;
+                        self.update_check_rx = Some(update::spawn_update_check());
+                    }
                 }
-            }
-            UpdateState::Checking => {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(t!("settings.about.checking"));
-                });
-            }
-            UpdateState::UpToDate => {
-                let success_color = if ui.visuals().dark_mode {
-                    Color32::from_rgb(75, 210, 100)
-                } else {
-                    Color32::from_rgb(40, 167, 69)
-                };
-                ui.horizontal(|ui| {
-                    ui.label(phosphor_rich_text(CHECK, 14.0).color(success_color));
-                    ui.label(
-                        RichText::new(t!("settings.about.up_to_date").to_string())
-                            .color(success_color),
-                    );
-                });
-                ui.add_space(8.0);
-                if ui.small_button(t!("settings.about.check_again")).clicked() {
-                    self.update_state = UpdateState::Checking;
-                    self.update_check_rx = Some(update::spawn_update_check());
-                }
-            }
-            UpdateState::UpdateAvailable {
-                version,
-                release_url,
-            } => {
-                let version = version.clone();
-                let url = release_url.clone();
-
-                egui::Frame::NONE
-                    .fill(ui.visuals().faint_bg_color)
-                    .corner_radius(6.0)
-                    .inner_margin(12.0)
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(phosphor_rich_text(CONFETTI, 14.0).font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)));
-                            ui.label(
-                                RichText::new(t!("settings.about.update_available").to_string())
-                                    .font(crate::fonts::chrome_bold_font(chrome::BODY)),
-                            );
-                        });
-                        ui.add_space(4.0);
-                        ui.label(format!(
-                            "{}: v{} → v{}",
-                            t!("settings.about.new_version"),
-                            update::current_version(),
-                            version
-                        ));
-                        ui.add_space(8.0);
-                        if ui
-                            .button(t!("settings.about.view_release").to_string())
-                            .clicked()
-                        {
-                            let _ = open::that(&url);
-                        }
+                UpdateState::Checking => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(t!("settings.about.checking"));
                     });
-                ui.add_space(8.0);
-                if ui.small_button(t!("settings.about.check_again")).clicked() {
-                    self.update_state = UpdateState::Checking;
-                    self.update_check_rx = Some(update::spawn_update_check());
+                }
+                UpdateState::UpToDate => {
+                    let success_color = if ui.visuals().dark_mode {
+                        Color32::from_rgb(75, 210, 100)
+                    } else {
+                        Color32::from_rgb(40, 167, 69)
+                    };
+                    ui.horizontal(|ui| {
+                        ui.label(phosphor_rich_text(CHECK, 14.0).color(success_color));
+                        ui.label(
+                            RichText::new(t!("settings.about.up_to_date").to_string())
+                                .color(success_color),
+                        );
+                    });
+                    ui.add_space(8.0);
+                    if ui.small_button(t!("settings.about.check_again")).clicked() {
+                        self.update_state = UpdateState::Checking;
+                        self.update_check_rx = Some(update::spawn_update_check());
+                    }
+                }
+                UpdateState::UpdateAvailable {
+                    version,
+                    release_url,
+                } => {
+                    let version = version.clone();
+                    let url = release_url.clone();
+
+                    egui::Frame::NONE
+                        .fill(ui.visuals().faint_bg_color)
+                        .corner_radius(6.0)
+                        .inner_margin(12.0)
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(phosphor_rich_text(CONFETTI, 14.0).font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)));
+                                ui.label(
+                                    RichText::new(t!("settings.about.update_available").to_string())
+                                        .font(crate::fonts::chrome_bold_font(chrome::BODY)),
+                                );
+                            });
+                            ui.add_space(4.0);
+                            ui.label(format!(
+                                "{}: v{} → v{}",
+                                t!("settings.about.new_version"),
+                                update::current_version(),
+                                version
+                            ));
+                            ui.add_space(8.0);
+                            if ui
+                                .button(t!("settings.about.view_release").to_string())
+                                .clicked()
+                            {
+                                let _ = open::that(&url);
+                            }
+                        });
+                    ui.add_space(8.0);
+                    if ui.small_button(t!("settings.about.check_again")).clicked() {
+                        self.update_state = UpdateState::Checking;
+                        self.update_check_rx = Some(update::spawn_update_check());
+                    }
+                }
+                UpdateState::Error(msg) => {
+                    ui.horizontal(|ui| {
+                        ui.label(phosphor_rich_text(WARNING, 14.0).color(ui.visuals().error_fg_color));
+                        ui.label(
+                            RichText::new(t!("settings.about.check_failed").to_string())
+                                .color(ui.visuals().error_fg_color),
+                        );
+                    });
+                    ui.label(RichText::new(msg).small().weak());
+                    ui.add_space(8.0);
+                    if ui
+                        .button(t!("settings.about.try_again").to_string())
+                        .clicked()
+                    {
+                        self.update_state = UpdateState::Checking;
+                        self.update_check_rx = Some(update::spawn_update_check());
+                    }
                 }
             }
-            UpdateState::Error(msg) => {
-                ui.horizontal(|ui| {
-                    ui.label(phosphor_rich_text(WARNING, 14.0).color(ui.visuals().error_fg_color));
-                    ui.label(
-                        RichText::new(t!("settings.about.check_failed").to_string())
-                            .color(ui.visuals().error_fg_color),
-                    );
-                });
-                ui.label(RichText::new(msg).small().weak());
-                ui.add_space(8.0);
-                if ui
-                    .button(t!("settings.about.try_again").to_string())
-                    .clicked()
-                {
-                    self.update_state = UpdateState::Checking;
-                    self.update_check_rx = Some(update::spawn_update_check());
-                }
+
+            ui.add_space(16.0);
+            ui.separator();
+            ui.add_space(8.0);
+
+        }
+
+        // Credits. These links used to point at upstream Ferrite's releases
+        // and issue tracker, which sent Skrivr users to another project.
+        layout::section_heading(ui, t!("about.credits").to_string());
+
+        ui.horizontal(|ui| {
+            ui.label(t!("about.based_on").to_string());
+            if ui
+                .link(t!("about.ferrite_link").to_string())
+                .on_hover_text(t!("about.ferrite_tooltip").to_string())
+                .clicked()
+            {
+                let _ = open::that("https://github.com/OlaProeis/Ferrite");
             }
-        }
-
-        ui.add_space(16.0);
-        ui.separator();
-        ui.add_space(8.0);
-
-        // Links
-        layout::section_heading(ui, t!("settings.about.links").to_string());
-
-        if ui
-            .link(t!("settings.about.all_releases").to_string())
-            .clicked()
-        {
-            let _ = open::that("https://github.com/OlaProeis/Ferrite/releases");
-        }
-        if ui
-            .link(format!("🐛 {}", t!("settings.about.report_issue")))
-            .clicked()
-        {
-            let _ = open::that("https://github.com/OlaProeis/Ferrite/issues");
-        }
-        if ui
-            .link(format!("📖 {}", t!("settings.about.source_code")))
-            .clicked()
-        {
-            let _ = open::that("https://github.com/OlaProeis/Ferrite");
-        }
+        });
 
         ui.add_space(16.0);
         ui.separator();

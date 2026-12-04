@@ -285,37 +285,29 @@ impl AboutPanel {
             ui.separator();
             ui.add_space(12.0);
 
-            // Links section
+            // Credits. This used to be "View on GitHub" and "Submit a bug
+            // report", both pointing at upstream Ferrite, which sent Skrivr
+            // users to another project's issue tracker. Ferrite stays credited
+            // (MIT), as the project this one is built on.
             ui.horizontal(|ui| {
                 ui.label(phosphor_rich_text(LINK, 16.0).font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)));
                 ui.label(
-                    RichText::new(t!("about.links").to_string())
+                    RichText::new(t!("about.credits").to_string())
                         .font(crate::fonts::chrome_bold_font(16.0)),
                 );
             });
             ui.add_space(8.0);
 
-            const GITHUB_REPO: &str = "https://github.com/OlaProeis/Ferrite";
+            const FERRITE_REPO: &str = "https://github.com/OlaProeis/Ferrite";
 
             ui.horizontal(|ui| {
-                ui.label(t!("about.github_label"));
+                ui.label(t!("about.based_on"));
                 if ui
-                    .link(t!("about.view_on_github"))
-                    .on_hover_text(t!("about.github_tooltip"))
+                    .link(t!("about.ferrite_link"))
+                    .on_hover_text(t!("about.ferrite_tooltip"))
                     .clicked()
                 {
-                    let _ = open::that(GITHUB_REPO);
-                }
-            });
-
-            ui.horizontal(|ui| {
-                ui.label(t!("about.report_issue_label"));
-                if ui
-                    .link(t!("about.submit_bug"))
-                    .on_hover_text(t!("about.issue_tooltip"))
-                    .clicked()
-                {
-                    let _ = open::that(format!("{}/issues/new", GITHUB_REPO));
+                    let _ = open::that(FERRITE_REPO);
                 }
             });
 

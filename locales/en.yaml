@@ -323,7 +323,7 @@ settings:
     click_to_change: "Click to change shortcut"
   about:
     title: "About"
-    description: "A fast, lightweight text editor for Markdown, JSON, and more"
+    description: "A fast Markdown editor that formats as you type."
     updates: "Updates"
     check_for_updates: "Check for Updates"
     update_check_unavailable: "Update checking is not set up for this build yet."
@@ -493,16 +493,13 @@ about:
       mindmap: "Mindmaps branch topics radially from a central root."
       timeline: "Timelines list dated titles along a horizontal axis."
       gitgraph: "Git graph shows commits and branches in a linearized history view."
-  description: "A fast, lightweight text editor for Markdown, JSON, and more."
+  description: "A fast Markdown editor that formats as you type."
   close_hint: "Press F1 or Escape to close"
-  # Links section
-  links: "Links"
-  github_label: "GitHub:"
-  view_on_github: "View on GitHub"
-  github_tooltip: "Open repository in browser"
-  report_issue_label: "Report Issue:"
-  submit_bug: "Submit a bug report"
-  issue_tooltip: "Open issue tracker in browser"
+  # Credits section
+  credits: "Credits"
+  based_on: "Based on"
+  ferrite_link: "Ferrite by OlaProeis"
+  ferrite_tooltip: "Open the Ferrite project in your browser"
   # Built with section
   built_with: "Built With"
   lib:
@@ -1112,3 +1109,6 @@ file_dialog:
     csv_tsv: "CSV/TSV Files"
     all: "All Files"
     html: "HTML Files"
+
+command_palette:
+  recent: "Recent"
