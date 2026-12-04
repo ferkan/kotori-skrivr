@@ -223,22 +223,7 @@ impl FerriteApp {
         fonts::setup_fonts_lazy(&cc.egui_ctx);
         crate::log_memory("After fonts setup");
 
-        // Set snappy/instant animations (default is ~83ms, we want instant)
-        let mut style = (*cc.egui_ctx.global_style()).clone();
-        style.animation_time = 0.0; // Instant - no animations
-
-        // Push scrollbars a few pixels in from the panel edge so they don't
-        // overlap with `SidePanel` resize hit zones. Without this, hovering
-        // near the boundary between the central panel and a side panel makes
-        // the cursor rapidly toggle between `ResizeHorizontal` and the
-        // default arrow, which also flickers the scrollbar's hover state.
-        // 6 px of outer margin is enough to clear the default
-        // `interaction.resize_grab_radius_side` (5 px).
-        style.spacing.scroll.bar_outer_margin = 6.0;
-        // egui 0.34 adds scroll-edge fade gradients; disable to match pre-upgrade look.
-        style.spacing.scroll.fade.strength = 0.0;
-
-        cc.egui_ctx.set_global_style(style);
+        apply_base_style(&cc.egui_ctx);
 
         // Configure egui options to reduce unnecessary repaints
         cc.egui_ctx.options_mut(|options| {
@@ -2881,5 +2866,47 @@ impl eframe::App for FerriteApp {
     /// Auto-save interval in seconds.
     fn auto_save_interval(&self) -> std::time::Duration {
         std::time::Duration::from_secs(30)
+    }
+}
+
+/// App-wide egui style settings, applied to both the light and dark style.
+///
+/// egui keeps one Style per theme, and `set_global_style` only replaces
+/// the one active at startup. The theme manager then switches themes,
+/// so these settings went missing in the other theme: notably the
+/// scroll fade, which washed out single-line blockquotes. Apply them
+/// to both.
+fn apply_base_style(ctx: &egui::Context) {
+    ctx.all_styles_mut(|style| {
+        // Set snappy/instant animations (default is ~83ms, we want instant)
+        style.animation_time = 0.0; // Instant - no animations
+
+        // Push scrollbars a few pixels in from the panel edge so they don't
+        // overlap with `SidePanel` resize hit zones. Without this, hovering
+        // near the boundary between the central panel and a side panel makes
+        // the cursor rapidly toggle between `ResizeHorizontal` and the
+        // default arrow, which also flickers the scrollbar's hover state.
+        // 6 px of outer margin is enough to clear the default
+        // `interaction.resize_grab_radius_side` (5 px).
+        style.spacing.scroll.bar_outer_margin = 6.0;
+        // egui 0.34 adds scroll-edge fade gradients; disable to match pre-upgrade look.
+        style.spacing.scroll.fade.strength = 0.0;
+    });
+}
+
+#[cfg(test)]
+mod base_style_tests {
+    /// Every theme the user can pick gets the base style, not just the one
+    /// egui happened to start in.
+    #[test]
+    fn base_style_applies_to_both_themes() {
+        let ctx = egui::Context::default();
+        super::apply_base_style(&ctx);
+        for theme in [egui::Theme::Light, egui::Theme::Dark] {
+            ctx.set_theme(theme);
+            let style = ctx.global_style();
+            assert_eq!(style.spacing.scroll.fade.strength, 0.0, "{theme:?}");
+            assert_eq!(style.animation_time, 0.0, "{theme:?}");
+        }
     }
 }

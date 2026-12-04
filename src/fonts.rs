@@ -3103,7 +3103,9 @@ fn configure_text_styles(ctx: &egui::Context) {
     ]
     .into();
 
-    ctx.global_style_mut(|style| {
+    // Both themes: the theme manager switches between egui's per-theme
+    // styles, so setting only the active one loses this on a theme change.
+    ctx.all_styles_mut(|style| {
         style.text_styles = text_styles.clone();
     });
 }
