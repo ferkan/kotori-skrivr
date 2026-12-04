@@ -970,8 +970,20 @@ impl FerriteApp {
     }
 
     /// Handle opening the quick file switcher.
+    /// Recently opened files that still exist, newest first. Quick Open
+    /// lists these when no folder is open.
+    pub(crate) fn recent_files_on_disk(&self) -> Vec<std::path::PathBuf> {
+        self.state
+            .settings
+            .recent_files
+            .iter()
+            .filter(|p| p.is_file())
+            .cloned()
+            .collect()
+    }
+
     pub(crate) fn handle_quick_open(&mut self) {
-        if self.state.is_workspace_mode() {
+        if self.state.is_workspace_mode() || !self.recent_files_on_disk().is_empty() {
             self.quick_switcher.toggle();
         } else {
             // Not in workspace mode - show a hint

@@ -2508,13 +2508,26 @@ impl FerriteApp {
         // Quick File Switcher Overlay (Ctrl+P)
         // ΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉ
         if self.quick_switcher.is_open() {
-            let workspace = self.state.workspace.clone();
-            if let Some(workspace) = workspace {
-                let files = self.workspace_files_for_search(&workspace);
-                let recent_files = workspace.recent_files;
-                let root_path = workspace.root_path;
-                let index_progress = self.workspace_file_index.progress();
-
+            // With a folder open: its files plus its recents. Without one:
+            // the app's recent files, shown relative to the home folder.
+            let source = match self.state.workspace.clone() {
+                Some(workspace) => (
+                    self.workspace_files_for_search(&workspace),
+                    workspace.recent_files,
+                    workspace.root_path,
+                    self.workspace_file_index.progress(),
+                    true,
+                ),
+                None => (
+                    Vec::new(),
+                    self.recent_files_on_disk(),
+                    dirs::home_dir().unwrap_or_default(),
+                    None,
+                    false,
+                ),
+            };
+            {
+                let (files, recent_files, root_path, index_progress, in_workspace) = source;
                 let output = self.quick_switcher.show(
                     &ctx,
                     &files,
@@ -2531,8 +2544,10 @@ impl FerriteApp {
                         Ok(_) => {
                             self.pending_cjk_check = true;
                             debug!("Opened file from quick switcher: {}", file_path.display());
-                            if let Some(workspace) = self.state.workspace_mut() {
-                                workspace.add_recent_file(file_path);
+                            if in_workspace {
+                                if let Some(workspace) = self.state.workspace_mut() {
+                                    workspace.add_recent_file(file_path);
+                                }
                             }
                         }
                         Err(e) => {
