@@ -474,22 +474,22 @@ const MIN_SEMANTIC_MINIMAP_WIDTH: f32 = 80.0;
 const MAX_SEMANTIC_MINIMAP_WIDTH: f32 = 200.0;
 
 /// Maximum characters to display before truncation
-const MAX_HEADER_CHARS: usize = 20;
+const MAX_HEADER_CHARS: usize = 40;
 
 /// Base font size for H1 headings
-const H1_FONT_SIZE: f32 = 8.0;
+const H1_FONT_SIZE: f32 = 11.5;
 
 /// Font size decrement per heading level
-const FONT_SIZE_DECREMENT: f32 = 0.3;
+const FONT_SIZE_DECREMENT: f32 = 0.5;
 
 /// Minimum font size for deep headings
-const MIN_FONT_SIZE: f32 = 6.5;
+const MIN_FONT_SIZE: f32 = 10.0;
 
 /// Indentation per heading level (pixels)
-const INDENT_PER_LEVEL: f32 = 4.0;
+const INDENT_PER_LEVEL: f32 = 8.0;
 
 /// Item height in the semantic minimap
-const SEMANTIC_ITEM_HEIGHT: f32 = 11.0;
+const SEMANTIC_ITEM_HEIGHT: f32 = 20.0;
 
 /// Padding at the top/bottom of the list
 const SEMANTIC_PADDING: f32 = 4.0;
@@ -809,45 +809,19 @@ impl<'a> SemanticMinimap<'a> {
                     }
 
                     // Determine rendering based on content type
-                    let (font_size, indent, label_text, label_color) = match item.content_type {
-                        ContentType::Heading(level) => {
-                            let fs = (H1_FONT_SIZE
-                                - (level.saturating_sub(1) as f32) * FONT_SIZE_DECREMENT)
-                                .max(MIN_FONT_SIZE);
-                            let ind = (level.saturating_sub(1) as f32) * INDENT_PER_LEVEL;
-                            let lbl = format!("H{}", level);
-                            let col = if is_current {
-                                colors.current_level_indicator
-                            } else {
-                                heading_level_color_semantic(level, is_dark, ferrite_accent)
-                            };
-                            (fs, ind, lbl, col)
-                        }
-                        ContentType::CodeBlock => (
-                            MIN_FONT_SIZE + 0.5,
-                            content_indent,
-                            "</>".to_string(),
-                            colors.code_block,
+                    let (font_size, indent) = match item.content_type {
+                        ContentType::Heading(level) => (
+                            (H1_FONT_SIZE - (level.saturating_sub(1) as f32) * FONT_SIZE_DECREMENT)
+                                .max(MIN_FONT_SIZE),
+                            (level.saturating_sub(1) as f32) * INDENT_PER_LEVEL,
                         ),
-                        ContentType::MermaidDiagram => (
-                            MIN_FONT_SIZE + 0.5,
-                            content_indent,
-                            "◇".to_string(),
-                            colors.mermaid_diagram,
-                        ),
-                        ContentType::Table => {
-                            (MIN_FONT_SIZE + 0.5, content_indent, "⊞".to_string(), colors.table)
-                        }
-                        ContentType::Image => {
-                            (MIN_FONT_SIZE + 0.5, content_indent, "▣".to_string(), colors.image)
-                        }
-                        ContentType::Blockquote => {
-                            (MIN_FONT_SIZE + 0.5, content_indent, "❝".to_string(), colors.blockquote)
-                        }
+                        _ => (MIN_FONT_SIZE, content_indent),
                     };
 
-                    // Truncate text if too long
-                    let display_text = truncate_header(&item.title, MAX_HEADER_CHARS);
+                    // Fit the strip's width: about half an em per character.
+                    let max_chars = ((content_rect.width() - indent - 10.0) / (font_size * 0.5))
+                        .max(4.0) as usize;
+                    let display_text = truncate_header(&item.title, max_chars.min(MAX_HEADER_CHARS));
 
                     // Create the item - allocate first, then paint
                     let (item_rect, response) = ui.allocate_exact_size(
@@ -872,19 +846,9 @@ impl<'a> SemanticMinimap<'a> {
                         colors.text
                     };
 
-                    // Draw type indicator
-                    let label_pos = Pos2::new(item_rect.min.x + indent + 2.0, item_rect.center().y);
-                    item_painter.text(
-                        label_pos,
-                        egui::Align2::LEFT_CENTER,
-                        &label_text,
-                        FontId::proportional(6.0),
-                        label_color,
-                    );
-
-                    // Same gap after the type indicator for headings and content
-                    // blocks, so a block's title lines up inside its section.
-                    let text_x_offset = 22.0;
+                    // Indentation carries the level; the H1/H2 type badges
+                    // were too small to read.
+                    let text_x_offset = 6.0;
                     let text_pos = Pos2::new(
                         item_rect.min.x + indent + text_x_offset,
                         item_rect.center().y,

@@ -9,7 +9,7 @@ use super::types::{DeferredFormatAction, HeadingNavRequest};
 use super::FerriteApp;
 use crate::config::{ShortcutCommand, ViewMode};
 use crate::editor::{
-    show_split_sync_footer, EditorWidget, Minimap, SearchHighlights, SemanticMinimap,
+    show_split_sync_footer, ContentType, EditorWidget, Minimap, SearchHighlights, SemanticMinimap,
     SplitSyncFooterOutput, SPLIT_SYNC_FOOTER_HEIGHT,
 };
 use crate::markdown::{
@@ -1165,7 +1165,17 @@ impl FerriteApp {
                                             ),
                                         ) = semantic_minimap_data
                                     {
-                                        let semantic_minimap = SemanticMinimap::new(&outline.items)
+                                        // Headings only: the strip is a table of
+                                        // contents, not an index of every block.
+                                        let outline_headings: Vec<_> = outline
+                                            .items
+                                            .iter()
+                                            .filter(|item| {
+                                                matches!(item.content_type, ContentType::Heading(_))
+                                            })
+                                            .cloned()
+                                            .collect();
+                                        let semantic_minimap = SemanticMinimap::new(&outline_headings)
                                             .width(minimap_width)
                                             .scroll_offset(scroll_offset)
                                             .content_height(content_height)
@@ -1689,7 +1699,17 @@ impl FerriteApp {
                                             ),
                                         ) = semantic_minimap_data_split
                                     {
-                                        let semantic_minimap = SemanticMinimap::new(&outline.items)
+                                        // Headings only: the strip is a table of
+                                        // contents, not an index of every block.
+                                        let outline_headings: Vec<_> = outline
+                                            .items
+                                            .iter()
+                                            .filter(|item| {
+                                                matches!(item.content_type, ContentType::Heading(_))
+                                            })
+                                            .cloned()
+                                            .collect();
+                                        let semantic_minimap = SemanticMinimap::new(&outline_headings)
                                             .width(minimap_width)
                                             .scroll_offset(scroll_offset)
                                             .content_height(content_height)
