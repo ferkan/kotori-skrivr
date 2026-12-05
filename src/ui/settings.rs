@@ -1084,6 +1084,33 @@ impl SettingsPanel {
         ui.separator();
         ui.add_space(8.0);
 
+        // Toolbar visibility
+        layout::section_heading(ui, t!("settings.appearance.toolbar").to_string());
+        if ui
+            .checkbox(
+                &mut settings.show_toolbar,
+                t!("settings.appearance.show_toolbar").to_string(),
+            )
+            .changed()
+        {
+            changed = true;
+        }
+        layout::description(
+            ui,
+            t!(
+                "settings.appearance.show_toolbar_hint",
+                key = settings
+                    .keyboard_shortcuts
+                    .get(crate::config::ShortcutCommand::CommandPalette)
+                    .display_string()
+            )
+            .to_string(),
+        );
+
+        ui.add_space(16.0);
+        ui.separator();
+        ui.add_space(8.0);
+
         // Font family selection
         layout::section_heading(ui, t!("settings.editor.font_family").to_string());
 

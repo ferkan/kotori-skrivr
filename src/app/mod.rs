@@ -1541,8 +1541,9 @@ impl FerriteApp {
         );
 
         // Merged file/format toolbar (replaces the old ribbon + separate format
-        // toolbar) - hidden in Zen Mode. See `ui::format_toolbar` module docs.
-        let ribbon_action = if !zen_mode {
+        // toolbar) - hidden in Zen Mode and when turned off in Settings. See
+        // `ui::format_toolbar` module docs.
+        let ribbon_action = if !zen_mode && self.state.settings.show_toolbar {
             let file_type = self
                 .state
                 .active_tab()

@@ -312,6 +312,9 @@ settings:
     files_count: "%{count} files"
   appearance:
     title: "Appearance"
+    toolbar: "Toolbar"
+    show_toolbar: "Show toolbar"
+    show_toolbar_hint: "Every toolbar action is also in the menus and the command palette (%{key})."
     accent_color: "Accent color"
     accent_color_hint: "Rendered headings (H1–H6), selection tint, tabs, and highlighted controls. Hyperlinks stay standard blue."
     accent_reset: "Reset color"

@@ -2292,6 +2292,10 @@ pub struct Settings {
     // ─────────────────────────────────────────────────────────────────────────
     /// Whether synchronized scrolling between Raw and Rendered views is enabled
     pub sync_scroll_enabled: bool,
+    /// Whether the file and formatting toolbar under the title bar is shown.
+    /// Every action on it is also in the menus and the command palette.
+    #[serde(default = "default_true")]
+    pub show_toolbar: bool,
     /// When true, split-view sync follows scroll in both panes; when false, raw → rendered only.
     #[serde(default = "default_true")]
     pub sync_scroll_bidirectional: bool,
@@ -2761,6 +2765,7 @@ impl Default for Settings {
             outline_width: 300.0,
 
             sync_scroll_enabled: true,
+            show_toolbar: true,
             sync_scroll_bidirectional: true,
 
             // Export Settings
