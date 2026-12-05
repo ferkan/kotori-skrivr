@@ -114,7 +114,15 @@ pub struct ViewState {
     /// Automatically enabled for files > LARGE_FILE_THRESHOLD lines.
     /// This avoids O(N) memory and CPU overhead for very large files.
     use_uniform_heights: bool,
+    /// A line `ensure_line_visible` scrolled to, and how many more frames to
+    /// re-check it. Lines that have never been laid out report the base line
+    /// height, so a jump past them lands short once they are measured taller
+    /// (wrapped lines, headings); `settle_reveal` corrects that.
+    reveal: Option<(usize, u8)>,
 }
+
+/// Frames `settle_reveal` keeps re-checking a revealed line.
+const REVEAL_SETTLE_FRAMES: u8 = 4;
 
 impl Default for ViewState {
     fn default() -> Self {
@@ -142,6 +150,7 @@ impl ViewState {
             horizontal_scroll: 0.0,
             wrap_width: None,
             wrap_info: Vec::new(),
+            reveal: None,
             cumulative_heights: Vec::new(),
             cumulative_visual_rows: Vec::new(),
             total_content_height: 0.0,
@@ -605,6 +614,34 @@ impl ViewState {
     /// # Returns
     /// `true` if scrolling occurred, `false` if the line was already visible.
     pub fn ensure_line_visible(&mut self, line: usize, total_lines: usize) -> bool {
+        let scrolled = self.scroll_line_into_view(line, total_lines);
+        if scrolled {
+            self.reveal = Some((line, REVEAL_SETTLE_FRAMES));
+        }
+        scrolled
+    }
+
+    /// Re-checks the line the last `ensure_line_visible` scrolled to, after a
+    /// frame has measured the lines around it, and scrolls again if it is
+    /// still out of view. Returns `true` if it scrolled (the caller should
+    /// request a repaint so the next frame measures and checks again).
+    pub fn settle_reveal(&mut self, total_lines: usize) -> bool {
+        let Some((line, frames_left)) = self.reveal.take() else {
+            return false;
+        };
+        if frames_left == 0 || line >= total_lines {
+            return false;
+        }
+        let scrolled = self.scroll_line_into_view(line, total_lines);
+        if scrolled {
+            self.reveal = Some((line, frames_left - 1));
+        }
+        scrolled
+    }
+
+    /// Scrolls the minimum needed to bring `line` into view, using the line
+    /// heights known so far. Returns `true` if it scrolled.
+    fn scroll_line_into_view(&mut self, line: usize, total_lines: usize) -> bool {
         if self.is_line_visible(line, total_lines) {
             return false;
         }
@@ -2007,6 +2044,38 @@ mod tests {
         assert_eq!(view.get_line_y_offset(1), 40.0);
         assert_eq!(view.get_line_y_offset(2), 60.0);
         assert_eq!(view.get_line_y_offset(3), 120.0); // After last line
+    }
+
+    /// Jumping to a line past never-measured lines scrolls by the estimated
+    /// height; once those lines are laid out taller, the target is off screen
+    /// until `settle_reveal` scrolls again.
+    #[test]
+    fn reveal_settles_after_lines_are_measured_taller() {
+        let total = 100;
+        let mut view = ViewState::new();
+        view.set_line_height(20.0);
+        view.update_viewport(200.0);
+        view.enable_wrap(500.0);
+        for line in 0..10 {
+            view.set_line_wrap_info(line, 1, 20.0, 0.0);
+        }
+        view.rebuild_height_cache(total);
+
+        assert!(view.ensure_line_visible(99, total));
+        assert!(view.is_line_visible(99, total));
+
+        // The frame lays out the lines now on screen: they wrap to two rows.
+        for line in view.first_visible_line()..total {
+            view.set_line_wrap_info(line, 2, 40.0, 0.0);
+        }
+        view.rebuild_height_cache(total);
+        assert!(!view.is_line_visible(99, total), "the estimate landed short");
+
+        assert!(view.settle_reveal(total));
+        assert!(view.is_line_visible(99, total));
+        // Settled: nothing more to do once the line stays in view.
+        while view.settle_reveal(total) {}
+        assert!(view.is_line_visible(99, total));
     }
 
     #[test]

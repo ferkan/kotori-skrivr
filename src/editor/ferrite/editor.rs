@@ -2198,6 +2198,13 @@ impl FerriteEditor {
             self.view.advance_scrollbar_smoothing(total_lines);
         }
 
+        // A jump (Cmd+Down, Go to Line, search) scrolled by estimated heights
+        // for lines not yet laid out; now that this frame measured them,
+        // scroll again if the target is still off screen.
+        if self.view.settle_reveal(total_lines) {
+            ui.ctx().request_repaint();
+        }
+
         // Render selection backgrounds (after text, before cursors).
         //
         // The overlay is drawn *on top* of the text galley (moving the draw
@@ -3179,14 +3186,8 @@ impl FerriteEditor {
                     .get_line(last_line)
                     .map(|l| l.trim_end_matches(['\r', '\n']).chars().count())
                     .unwrap_or(0);
-                self.view.scroll_to_line(
-                    last_line
-                        .saturating_sub(
-                            (self.view.viewport_height() / self.view.line_height()) as usize,
-                        )
-                        .min(last_line),
-                );
                 self.set_cursor(Cursor::new(last_line, last_col));
+                self.view.ensure_line_visible(last_line, total_lines);
             }
             NavAction::None => {}
         }

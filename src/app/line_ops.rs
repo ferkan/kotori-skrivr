@@ -18,8 +18,9 @@ impl FerriteApp {
         // Calculate current line (1-indexed) from cursor position
         let current_line = tab.cursor_position.0 + 1;
 
-        // Calculate total line count
-        let max_line = tab.content.lines().count().max(1);
+        // Total line count as the gutter and status bar count it: the empty
+        // line after a final newline is a line the caret can be on.
+        let max_line = tab.content.split('\n').count().max(1);
 
         // Open the Go to Line dialog
         self.state.ui.go_to_line_dialog =
