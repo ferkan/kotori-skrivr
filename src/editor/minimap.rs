@@ -784,8 +784,16 @@ impl<'a> SemanticMinimap<'a> {
             .show(&mut content_ui, |ui| {
                 ui.set_min_width(content_rect.width());
 
+                // A content block (code, table, quote, ...) sits one level
+                // under the heading whose section it is in, as in the outline
+                // panel; at indent 0 it read as a sibling of the H1.
+                let mut section_level: u8 = 0;
                 for (index, item) in self.headers.iter().enumerate() {
                     let is_current = current_section == Some(index);
+                    if let ContentType::Heading(level) = item.content_type {
+                        section_level = level;
+                    }
+                    let content_indent = section_level as f32 * INDENT_PER_LEVEL;
 
                     // Draw density bar BEFORE the item (shows density of previous section)
                     if self.show_density && index > 0 {
@@ -817,24 +825,24 @@ impl<'a> SemanticMinimap<'a> {
                         }
                         ContentType::CodeBlock => (
                             MIN_FONT_SIZE + 0.5,
-                            0.0,
+                            content_indent,
                             "</>".to_string(),
                             colors.code_block,
                         ),
                         ContentType::MermaidDiagram => (
                             MIN_FONT_SIZE + 0.5,
-                            0.0,
+                            content_indent,
                             "◇".to_string(),
                             colors.mermaid_diagram,
                         ),
                         ContentType::Table => {
-                            (MIN_FONT_SIZE + 0.5, 0.0, "⊞".to_string(), colors.table)
+                            (MIN_FONT_SIZE + 0.5, content_indent, "⊞".to_string(), colors.table)
                         }
                         ContentType::Image => {
-                            (MIN_FONT_SIZE + 0.5, 0.0, "▣".to_string(), colors.image)
+                            (MIN_FONT_SIZE + 0.5, content_indent, "▣".to_string(), colors.image)
                         }
                         ContentType::Blockquote => {
-                            (MIN_FONT_SIZE + 0.5, 0.0, "❝".to_string(), colors.blockquote)
+                            (MIN_FONT_SIZE + 0.5, content_indent, "❝".to_string(), colors.blockquote)
                         }
                     };
 
@@ -874,12 +882,9 @@ impl<'a> SemanticMinimap<'a> {
                         label_color,
                     );
 
-                    // Calculate text position - content blocks use slightly less indent for their icons
-                    let text_x_offset = if item.content_type.is_heading() {
-                        22.0
-                    } else {
-                        16.0
-                    };
+                    // Same gap after the type indicator for headings and content
+                    // blocks, so a block's title lines up inside its section.
+                    let text_x_offset = 22.0;
                     let text_pos = Pos2::new(
                         item_rect.min.x + indent + text_x_offset,
                         item_rect.center().y,

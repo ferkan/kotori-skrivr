@@ -421,9 +421,9 @@ pub fn extract_outline(text: &str) -> DocumentOutline {
 
                     // Generate a title from the code block
                     let title = if code_block_is_mermaid {
-                        "Mermaid diagram".to_string()
+                        rust_i18n::t!("outline.item_mermaid").to_string()
                     } else {
-                        format!("Code block (line {})", start_line)
+                        rust_i18n::t!("outline.item_code_block", line = start_line).to_string()
                     };
 
                     items.push(OutlineItem::new_content(
@@ -586,7 +586,7 @@ fn finalize_blockquote(
         if let (Some(line), Some(offset)) = (*start_line, *start_offset) {
             items.push(OutlineItem::new_content(
                 ContentType::Blockquote,
-                format!("Blockquote (line {})", line),
+                rust_i18n::t!("outline.item_blockquote", line = line).to_string(),
                 line,
                 offset,
                 items.len(),
@@ -609,7 +609,7 @@ fn finalize_table(
         if let (Some(line), Some(offset)) = (*start_line, *start_offset) {
             items.push(OutlineItem::new_content(
                 ContentType::Table,
-                format!("Table (line {})", line),
+                rust_i18n::t!("outline.item_table", line = line).to_string(),
                 line,
                 offset,
                 items.len(),
