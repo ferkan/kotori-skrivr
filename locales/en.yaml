@@ -43,6 +43,7 @@ view_mode:
   split_desc: "Source on the left, formatted preview on the right"
   live_desc: "Formatted as you type; syntax shows on the line you are editing"
   unavailable_reason: "not available for this file type"
+  cycle_hint: "%{key} to cycle"
 
 # Bottom markdown format toolbar (Raw / Split raw pane)
 format_toolbar:

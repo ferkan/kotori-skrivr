@@ -1505,6 +1505,19 @@ pub fn optical_center_offset(
     optical_center - line_height_px / 2.0
 }
 
+/// Adds Inter to the Proportional chain just ahead of egui's bundled emoji
+/// fonts, so symbols the UI face lacks (the ⌘ ⇧ ⌥ ⌃ of every shortcut
+/// chord, arrows, ✓) come from Inter. egui's emoji-icon-font draws them edge
+/// to edge with no side bearing, so they collided with neighbouring text.
+fn insert_inter_before_egui_symbols(fonts: &mut FontDefinitions) {
+    let chain = fonts.families.entry(FontFamily::Proportional).or_default();
+    let at = chain
+        .iter()
+        .position(|f| f == "NotoEmoji-Regular" || f == "emoji-icon-font")
+        .unwrap_or(chain.len());
+    chain.insert(at, FONT_INTER.to_owned());
+}
+
 /// A bold chrome [`FontId`] at `size`.
 ///
 /// `RichText::strong()` does NOT bold text — egui documents it as "stronger
@@ -2433,11 +2446,7 @@ pub fn create_font_definitions_with_cjk_spec(
             .or_default()
             .push(FONT_CUSTOM.to_owned());
     }
-    fonts
-        .families
-        .entry(FontFamily::Proportional)
-        .or_default()
-        .push(FONT_INTER.to_owned());
+    insert_inter_before_egui_symbols(&mut fonts);
     fonts
         .families
         .entry(FontFamily::Proportional)
@@ -2735,11 +2744,7 @@ pub fn create_font_definitions_with_settings(
             .or_default()
             .push(FONT_CUSTOM.to_owned());
     }
-    fonts
-        .families
-        .entry(FontFamily::Proportional)
-        .or_default()
-        .push(FONT_INTER.to_owned());
+    insert_inter_before_egui_symbols(&mut fonts);
     fonts
         .families
         .entry(FontFamily::Proportional)
@@ -3516,6 +3521,62 @@ mod tests {
                         Some(FONT_PHOSPHOR),
                         "in font family {name}, U+{:04X} resolves to {first:?}, not Phosphor",
                         c as u32
+                    );
+                }
+            }
+        }
+    }
+
+    /// Shortcut chords in tooltips and menus ("(⇧⌘J)") are set in the UI
+    /// text families (Proportional and the Inter weights), where the UI face has no modifier symbols and a fallback
+    /// draws them. That fallback must keep each glyph's ink inside its
+    /// advance: egui's emoji-icon-font draws ⌘ edge to edge with a negative
+    /// bearing, so it ran into the "(" before it.
+    #[test]
+    fn modifier_symbols_resolve_to_a_font_that_spaces_them() {
+        let spec = CjkLoadSpec::default();
+        for fonts in [
+            create_font_definitions(),
+            create_font_definitions_with_cjk_spec(None, CjkFontPreference::Auto, &spec, None),
+        ] {
+            for (family, chain) in &fonts.families {
+                let name = match family {
+                    FontFamily::Proportional => "Proportional".to_string(),
+                    FontFamily::Name(n)
+                        if [FONT_INTER, FONT_INTER_BOLD, FONT_INTER_ITALIC, FONT_INTER_BOLD_ITALIC]
+                            .contains(&n.as_ref()) =>
+                    {
+                        n.to_string()
+                    }
+                    _ => continue,
+                };
+                for c in ['\u{2318}', '\u{21E7}', '\u{2325}', '\u{2303}'] {
+                    let Some((font_name, font, glyph)) = chain.iter().find_map(|f| {
+                        let data = fonts.font_data.get(f)?;
+                        let font = font_kit::handle::Handle::from_memory(
+                            std::sync::Arc::new(data.font.to_vec()),
+                            0,
+                        )
+                        .load()
+                        .ok()?;
+                        let glyph = font.glyph_for_char(c).filter(|g| *g != 0)?;
+                        Some((f.clone(), font, glyph))
+                    }) else {
+                        continue;
+                    };
+                    let (Ok(ink), Ok(advance)) =
+                        (font.typographic_bounds(glyph), font.advance(glyph))
+                    else {
+                        continue;
+                    };
+                    assert!(
+                        ink.origin_x() >= 0.0 && ink.max_x() <= advance.x(),
+                        "in font family {name}, U+{:04X} comes from {font_name}, whose ink \
+                         ({}..{}) leaves its advance (0..{})",
+                        c as u32,
+                        ink.origin_x(),
+                        ink.max_x(),
+                        advance.x()
                     );
                 }
             }

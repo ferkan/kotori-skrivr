@@ -322,7 +322,7 @@ impl ViewModeSegment {
             // Tooltip with keyboard shortcut
             let disabled_reason = t!("view_mode.unavailable_reason").to_string();
             let tooltip_text = if *enabled {
-                format!("{} ({} to cycle)", tooltip, cmd_chord("E"))
+                format!("{} ({})", tooltip, t!("view_mode.cycle_hint", key = cmd_chord("E")))
             } else {
                 format!("{tooltip} ({disabled_reason})")
             };
