@@ -6204,6 +6204,15 @@ fn extract_line_prefix(line: &str) -> (&str, &str) {
     // - "- [ ] " (task unchecked)
     // - "- [x] " (task checked)
     // - "> " (blockquote)
+    //
+    // A quote prefix comes off first, so a list item inside a blockquote or
+    // callout ("> - item") loses its marker too, not only the "> ".
+    let quote_len = quote_prefix(line).len();
+    if quote_len > 0 {
+        let (inner, _) = extract_line_prefix(&line[quote_len..]);
+        let prefix_len = quote_len + inner.len();
+        return (&line[..prefix_len], &line[prefix_len..]);
+    }
 
     let trimmed = line.trim_start();
     let indent_len = line.len() - trimmed.len();
@@ -6279,12 +6288,20 @@ fn update_source_range(source: &mut String, start_line: usize, end_line: usize, 
             // Get the prefix from the original first line (to preserve list markers)
             extract_line_prefix(original_first_line).0
         } else {
-            quote_prefix_owned = quote.to_string();
-            for content_line in new_content.lines() {
-                new_lines.push(format!("{quote_prefix_owned}{content_line}"));
+            // A list item inside the quote keeps its marker on the first
+            // line; its continuation lines are indented past the marker so
+            // they stay in the item.
+            let first_prefix = extract_line_prefix(original_first_line).0;
+            quote_prefix_owned = format!(
+                "{quote}{}",
+                " ".repeat(first_prefix.len() - quote.len())
+            );
+            for (idx, content_line) in new_content.lines().enumerate() {
+                let line_prefix = if idx == 0 { first_prefix } else { &quote_prefix_owned };
+                new_lines.push(format!("{line_prefix}{content_line}"));
             }
             if new_content.lines().next().is_none() {
-                new_lines.push(quote_prefix_owned.trim_end().to_string());
+                new_lines.push(first_prefix.trim_end().to_string());
             }
             for line in lines.iter().skip(end_line) {
                 new_lines.push((*line).to_string());
@@ -6958,6 +6975,26 @@ mod tests {
         let (prefix, content) = extract_line_prefix("> Quoted text");
         assert_eq!(prefix, "> ");
         assert_eq!(content, "Quoted text");
+    }
+
+    #[test]
+    fn test_update_source_range_keeps_list_marker_inside_quote() {
+        let mut source = "> [!TIP]\n> - First item\n> - Second".to_string();
+        update_source_range(&mut source, 2, 2, "First item edited");
+        assert_eq!(source, "> [!TIP]\n> - First item edited\n> - Second");
+        let mut source = "> quoted\n> text\nafter".to_string();
+        update_source_range(&mut source, 1, 2, "new\nlines");
+        assert_eq!(source, "> new\n> lines\nafter");
+    }
+
+    #[test]
+    fn test_extract_line_prefix_list_inside_quote() {
+        let (prefix, content) = extract_line_prefix("> - [ ] Task in a callout");
+        assert_eq!(prefix, "> - [ ] ");
+        assert_eq!(content, "Task in a callout");
+        let (prefix, content) = extract_line_prefix("> > 2. Nested");
+        assert_eq!(prefix, "> > 2. ");
+        assert_eq!(content, "Nested");
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
