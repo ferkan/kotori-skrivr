@@ -121,9 +121,8 @@ dialog:
   # Go to Line dialog
   go_to_line:
     title: "Go to Line"
-    enter_line: "Enter line number:"
-    go: "Go"
-    range: "Range: 1-%{max}"
+    placeholder: "Line number, 1–%{max} (now on %{current})"
+    keyboard_hints: "⏎ Go  Esc Close"
   # PDF export options dialog
   pdf_export:
     title: "Export to PDF"

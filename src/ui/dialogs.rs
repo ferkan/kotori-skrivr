@@ -13,7 +13,7 @@
 #![allow(clippy::needless_late_init)]
 #![allow(clippy::collapsible_else_if)]
 
-use crate::ui::phosphor_icons::{file_icon_for_path, phosphor_rich_text, FILE_TEXT, FOLDER, TRASH};
+use crate::ui::phosphor_icons::{file_icon_for_path, phosphor_rich_text, FILE_TEXT, FOLDER, HASH, TRASH};
 use eframe::egui::{self, Color32, Key, RichText};
 use rust_i18n::t;
 use std::path::PathBuf;
@@ -508,157 +508,128 @@ fn show_delete_dialog(
 // Go to Line Dialog
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// State for the Go to Line dialog.
+/// State for the Go to Line prompt.
 #[derive(Debug, Clone)]
 pub struct GoToLineDialog {
-    /// Current input value (as string for text editing)
+    /// Current input value (digits only)
     pub line_input: String,
-    /// Current line number (1-indexed) shown as placeholder
+    /// Current line number (1-indexed), the target when Return is pressed on
+    /// an empty field
     pub current_line: usize,
     /// Maximum line number in the document
     pub max_line: usize,
-    /// Error message if input is invalid
-    pub error_message: Option<String>,
 }
 
-/// Result from showing the Go to Line dialog.
+/// Result from showing the Go to Line prompt.
 #[derive(Debug, Clone)]
 pub enum GoToLineResult {
-    /// No action taken (dialog still open)
+    /// No action taken (prompt still open)
     None,
-    /// Dialog was cancelled
+    /// Prompt was cancelled
     Cancelled,
     /// Navigate to the specified line (1-indexed)
     GoToLine(usize),
 }
 
 impl GoToLineDialog {
-    /// Create a new Go to Line dialog.
+    /// Create a new Go to Line prompt.
     pub fn new(current_line: usize, max_line: usize) -> Self {
         Self {
             line_input: String::new(),
             current_line,
             max_line,
-            error_message: None,
         }
     }
 
-    /// Show the dialog and return the result.
-    pub fn show(&mut self, ctx: &egui::Context, is_dark: bool) -> GoToLineResult {
-        let mut result = GoToLineResult::None;
+    /// The line Return goes to: the typed number clamped to the document,
+    /// or the current line when nothing is typed.
+    fn target_line(&self) -> usize {
+        self.line_input
+            .parse::<usize>()
+            .unwrap_or(self.current_line)
+            .clamp(1, self.max_line.max(1))
+    }
 
-        // Handle escape key globally
+    /// Show the prompt and return the result.
+    ///
+    /// A sheet at the top of the window in the style of Quick Open and the
+    /// command palette: one field, Return to go, Escape to close.
+    pub fn show(&mut self, ctx: &egui::Context, is_dark: bool) -> GoToLineResult {
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
             return GoToLineResult::Cancelled;
         }
-
-        // Check for Enter key press globally (before rendering)
         let enter_pressed = ctx.input(|i| i.key_pressed(Key::Enter));
 
-        // Colors
-        let bg_color = if is_dark {
-            Color32::from_rgb(40, 40, 45)
+        let (bg_color, border_color, secondary_color) = if is_dark {
+            (
+                Color32::from_rgb(35, 35, 40),
+                Color32::from_rgb(80, 80, 90),
+                Color32::from_rgb(140, 140, 150),
+            )
         } else {
-            Color32::from_rgb(250, 250, 250)
+            (
+                Color32::from_rgb(255, 255, 255),
+                Color32::from_rgb(180, 180, 190),
+                Color32::from_rgb(100, 100, 110),
+            )
         };
 
-        let border_color = if is_dark {
-            Color32::from_rgb(70, 70, 80)
-        } else {
-            Color32::from_rgb(180, 180, 190)
-        };
-
-        let muted_color = if is_dark {
-            Color32::from_rgb(150, 150, 160)
-        } else {
-            Color32::from_rgb(100, 100, 110)
-        };
-
-        egui::Window::new(format!("📍 {}", t!("dialog.go_to_line.title")))
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+        egui::Area::new(egui::Id::new("go_to_line_overlay"))
+            .anchor(egui::Align2::CENTER_TOP, [0.0, 100.0])
             .order(egui::Order::Foreground)
-            .frame(
-                egui::Frame::window(&ctx.global_style())
+            .show(ctx, |ui| {
+                egui::Frame::new()
                     .fill(bg_color)
                     .stroke(egui::Stroke::new(1.0, border_color))
-                    .corner_radius(8.0),
-            )
-            .show(ctx, |ui| {
-                ui.set_min_width(280.0);
-
-                ui.add_space(8.0);
-                ui.label(t!("dialog.go_to_line.enter_line"));
-                ui.add_space(4.0);
-
-                // Text input
-                let response = ui.add(
-                    egui::TextEdit::singleline(&mut self.line_input)
-                        .hint_text(format!("{}", self.current_line))
-                        .desired_width(260.0),
-                );
-
-                // Auto-focus on first frame
-                response.request_focus();
-
-                // Show error message if any
-                if let Some(error) = &self.error_message {
-                    ui.add_space(4.0);
-                    ui.colored_label(Color32::from_rgb(220, 80, 80), error.as_str());
-                }
-
-                ui.add_space(8.0);
-
-                // Show line range hint
-                ui.label(
-                    RichText::new(t!("dialog.go_to_line.range", max = self.max_line))
-                        .small()
-                        .color(muted_color),
-                );
-
-                ui.add_space(12.0);
-
-                // Buttons
-                ui.horizontal(|ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        // Parse and validate input
-                        let input_text = if self.line_input.trim().is_empty() {
-                            // Use current line as default if input is empty
-                            self.current_line.to_string()
-                        } else {
-                            self.line_input.trim().to_string()
-                        };
-
-                        let parsed_line = input_text.parse::<usize>();
-                        let is_valid = parsed_line.is_ok();
-
-                        // Go button - also triggers on Enter key when input is valid
-                        let go_clicked = ui
-                            .add_enabled(is_valid, egui::Button::new(t!("dialog.go_to_line.go")))
-                            .clicked();
-
-                        if go_clicked || (enter_pressed && is_valid) {
-                            if let Ok(line) = parsed_line {
-                                // Clamp to valid range
-                                let target_line = line.clamp(1, self.max_line);
-                                result = GoToLineResult::GoToLine(target_line);
-                            }
-                        }
-
+                    .corner_radius(8)
+                    .shadow(egui::epaint::Shadow {
+                        offset: [0, 4],
+                        blur: 12,
+                        spread: 0,
+                        color: Color32::from_black_alpha(60),
+                    })
+                    .show(ui, |ui| {
+                        ui.set_width(360.0);
                         ui.add_space(8.0);
-
-                        // Cancel button
-                        if ui.button(t!("dialog.confirm.cancel")).clicked() {
-                            result = GoToLineResult::Cancelled;
-                        }
+                        ui.horizontal(|ui| {
+                            ui.add_space(12.0);
+                            ui.label(phosphor_rich_text(HASH, 16.0));
+                            ui.add_space(4.0);
+                            let response = ui.add(
+                                egui::TextEdit::singleline(&mut self.line_input)
+                                    .hint_text(t!(
+                                        "dialog.go_to_line.placeholder",
+                                        max = self.max_line,
+                                        current = self.current_line
+                                    ))
+                                    .frame(egui::Frame::NONE)
+                                    .desired_width(310.0)
+                                    .font(egui::TextStyle::Body),
+                            );
+                            response.request_focus();
+                            if response.changed() {
+                                self.line_input.retain(|c| c.is_ascii_digit());
+                            }
+                        });
+                        ui.add_space(4.0);
+                        ui.separator();
+                        ui.horizontal(|ui| {
+                            ui.add_space(12.0);
+                            ui.label(
+                                RichText::new(t!("dialog.go_to_line.keyboard_hints"))
+                                    .color(secondary_color)
+                                    .small(),
+                            );
+                        });
+                        ui.add_space(6.0);
                     });
-                });
-
-                ui.add_space(4.0);
             });
 
-        result
+        if enter_pressed {
+            GoToLineResult::GoToLine(self.target_line())
+        } else {
+            GoToLineResult::None
+        }
     }
 }
 
@@ -672,7 +643,18 @@ mod tests {
         assert_eq!(dialog.current_line, 10);
         assert_eq!(dialog.max_line, 100);
         assert!(dialog.line_input.is_empty());
-        assert!(dialog.error_message.is_none());
+    }
+
+    #[test]
+    fn go_to_line_targets_the_typed_line_clamped_or_the_current_one() {
+        let mut dialog = GoToLineDialog::new(10, 100);
+        assert_eq!(dialog.target_line(), 10);
+        dialog.line_input = "42".into();
+        assert_eq!(dialog.target_line(), 42);
+        dialog.line_input = "999".into();
+        assert_eq!(dialog.target_line(), 100);
+        dialog.line_input = "0".into();
+        assert_eq!(dialog.target_line(), 1);
     }
 
     #[test]
