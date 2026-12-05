@@ -795,6 +795,12 @@ fn extract_callout_info(
             {
                 first_child.children.remove(0);
             }
+            // The marker line no longer belongs to the paragraph. Its line
+            // range is what Rendered mode reads and writes, so leaving the
+            // marker line in it showed "[!NOTE]" inside every callout.
+            if first_child.start_line < first_child.end_line {
+                first_child.start_line += 1;
+            }
         }
     } else {
         first_text.node_type = MarkdownNodeType::Text(remaining_text);
@@ -1961,6 +1967,10 @@ mod tests {
         let text = node.text_content();
         assert!(text.contains("Line 1"), "Should have Line 1");
         assert!(text.contains("Line 3"), "Should have Line 3");
+
+        // The content paragraph's source range starts after the marker line.
+        let para = &node.children[0];
+        assert_eq!((para.start_line, para.end_line), (2, 4));
     }
 
     #[test]
