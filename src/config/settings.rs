@@ -2645,7 +2645,7 @@ pub struct Settings {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Current on-disk config schema version.
-pub const CURRENT_CONFIG_VERSION: u32 = 1;
+pub const CURRENT_CONFIG_VERSION: u32 = 2;
 
 /// Accent shipped before the warm palette — a cool blue tuned for dark chrome.
 const LEGACY_ACCENT_RGB: [u8; 3] = [100, 180, 255];
@@ -2675,11 +2675,20 @@ impl Settings {
         // badly on a light background — the blue accent gave 2.2:1 headings,
         // and the dark syntax theme painted #c0c5ce body text on a light page
         // for 1.6:1. Empty means "follow the UI theme".
-        if self.accent_color == LEGACY_ACCENT_RGB {
-            self.accent_color = crate::theme::accent::DEFAULT_ACCENT_RGB;
+        if self.config_version < 1 {
+            if self.accent_color == LEGACY_ACCENT_RGB {
+                self.accent_color = crate::theme::accent::DEFAULT_ACCENT_RGB;
+            }
+            if self.syntax_theme == LEGACY_SYNTAX_THEME {
+                self.syntax_theme = String::new();
+            }
         }
-        if self.syntax_theme == LEGACY_SYNTAX_THEME {
-            self.syntax_theme = String::new();
+
+        // v1 → v2: split views scroll together by default. Off was the old
+        // default, and a saved `false` cannot say whether the user chose it,
+        // so it is switched on once; the version stamp keeps a later "off".
+        if self.config_version < 2 {
+            self.sync_scroll_enabled = true;
         }
 
         self.config_version = CURRENT_CONFIG_VERSION;
@@ -2744,7 +2753,7 @@ impl Default for Settings {
             outline_side: OutlinePanelSide::default(),
             outline_width: 300.0,
 
-            sync_scroll_enabled: false,
+            sync_scroll_enabled: true,
             sync_scroll_bidirectional: true,
 
             // Export Settings
@@ -4046,6 +4055,23 @@ mod tests {
         assert_eq!(s.accent_color, crate::theme::accent::DEFAULT_ACCENT_RGB);
         assert!(s.syntax_theme.is_empty(), "syntax theme should follow the UI theme");
         assert_eq!(s.config_version, CURRENT_CONFIG_VERSION);
+    }
+
+    /// A config saved while sync scrolling defaulted to off gets it switched
+    /// on once; turning it off afterwards sticks.
+    #[test]
+    fn test_migrate_turns_sync_scroll_on_once() {
+        let mut s = Settings {
+            config_version: 1,
+            sync_scroll_enabled: false,
+            ..Settings::default()
+        };
+        assert!(s.migrate());
+        assert!(s.sync_scroll_enabled);
+
+        s.sync_scroll_enabled = false;
+        assert!(!s.migrate(), "a migrated config must not migrate again");
+        assert!(!s.sync_scroll_enabled);
     }
 
     /// The important half: a value the user actually chose must survive, even

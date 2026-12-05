@@ -7,7 +7,7 @@ Ferrite keeps document position aligned between **Raw**, **Rendered**, and **Spl
 | **Mode-toggle sync** | Ctrl+E (Raw ↔ Rendered, not involving Split) | `sync_scroll_enabled` |
 | **Split-view live sync** | While scrolling in Split on markdown files | Same setting + optional **2-way** |
 
-Default: `sync_scroll_enabled = false`, `sync_scroll_bidirectional = true` (when sync is turned on).
+Default: `sync_scroll_enabled = true`, `sync_scroll_bidirectional = true`. Config v2 (`Settings::migrate`) switches sync on once for configs saved while it defaulted to off.
 
 ## User controls
 
@@ -74,8 +74,13 @@ User scrolls (wheel, scrollbar drag, or keys)
     → master pane: Raw or Rendered (mouse hover + larger delta)
     → store_raw_anchor(line, fraction) or store_preview_y(y)
 
+Every frame while the master scrolls (`active_master()`)
+    → other pane follows the master's anchor (same targets as below)
+    → master is sticky: follower motion never takes over; a wheel over the
+      other pane, or only the other pane moving under the pointer, does
+
 ~120ms idle (SPLIT_SCROLL_IDLE)
-    → single programmatic snap to other pane
+    → one final programmatic snap to other pane
     → top/bottom: snap to 0 or max scroll
     → middle: source_anchor_to_preview_y / preview_y_to_source_anchor
     → mark_programmatic() (~80ms) to ignore echo
@@ -136,7 +141,7 @@ This is separate from sync; it fixes layout remeasure “nudges” mid-document.
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `sync_scroll_enabled` | `false` | Mode toggle + split live sync |
+| `sync_scroll_enabled` | `true` | Mode toggle + split live sync |
 | `sync_scroll_bidirectional` | `true` | Preview → raw when split sync on |
 
 ## Key files

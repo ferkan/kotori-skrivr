@@ -443,6 +443,31 @@ impl SyncScrollState {
             return None;
         }
 
+        // While a scroll is under way the follower moves every frame because
+        // live sync moves it. That motion must not take over as master, so
+        // the master holds until the user scrolls the other pane: a wheel over
+        // it, or the pointer over it while only it moves (a scrollbar drag).
+        if let Some(origin) = self.active_master() {
+            let (master_moved, other_moved, over_other, other) = match origin {
+                ScrollOrigin::Raw => {
+                    (raw_moved, preview_moved, mouse_over_preview, ScrollOrigin::Rendered)
+                }
+                _ => (preview_moved, raw_moved, mouse_over_raw, ScrollOrigin::Raw),
+            };
+            let origin = if over_other && (wheel || (other_moved && !master_moved)) {
+                other
+            } else if master_moved || wheel {
+                origin
+            } else {
+                return None;
+            };
+            if origin == ScrollOrigin::Rendered && !bidirectional {
+                self.stored_raw_anchor = None;
+            }
+            self.mark_scroll(origin);
+            return Some(origin);
+        }
+
         let origin = if mouse_over_raw {
             ScrollOrigin::Raw
         } else if mouse_over_preview && bidirectional {
@@ -469,6 +494,19 @@ impl SyncScrollState {
 
         self.mark_scroll(origin);
         Some(origin)
+    }
+
+    /// The pane the user is scrolling right now, if a scroll is under way.
+    ///
+    /// A scroll stays under way until [`SPLIT_SCROLL_IDLE`] passes without
+    /// movement from the master pane.
+    pub fn active_master(&self) -> Option<ScrollOrigin> {
+        match self.scroll_origin {
+            ScrollOrigin::Raw | ScrollOrigin::Rendered if !self.is_scroll_idle() => {
+                Some(self.scroll_origin)
+            }
+            _ => None,
+        }
     }
 
     /// Persist scroll offsets after each frame (for scrollbar drag detection).
@@ -1154,6 +1192,35 @@ mod tests {
         assert_eq!(origin, Some(ScrollOrigin::Rendered));
         assert_eq!(state.scroll_origin(), ScrollOrigin::Rendered);
         assert!(state.stored_raw_anchor().is_none());
+    }
+
+    /// Live sync moves the follower every frame. While the user keeps
+    /// scrolling the editor from the keyboard, with the pointer over neither
+    /// pane, that motion must not make the preview the master.
+    #[test]
+    fn test_follower_motion_does_not_take_over_during_scroll() {
+        let mut state = SyncScrollState::for_split_view();
+        state.track_pane_offsets(100.0, 200.0);
+        let first = state.note_scroll_activity(120.0, 200.0, 0.0, false, false, true);
+        assert_eq!(first, Some(ScrollOrigin::Raw));
+        state.track_pane_offsets(120.0, 200.0);
+
+        // Next frame: the preview followed and the editor kept going.
+        let next = state.note_scroll_activity(140.0, 240.0, 0.0, false, false, true);
+        assert_eq!(next, Some(ScrollOrigin::Raw));
+        assert_eq!(state.active_master(), Some(ScrollOrigin::Raw));
+    }
+
+    /// Wheeling over the other pane mid-scroll hands it the master role.
+    #[test]
+    fn test_wheel_over_other_pane_switches_master() {
+        let mut state = SyncScrollState::for_split_view();
+        state.track_pane_offsets(100.0, 200.0);
+        state.note_scroll_activity(120.0, 200.0, 20.0, true, false, true);
+        state.track_pane_offsets(120.0, 240.0);
+
+        let origin = state.note_scroll_activity(120.0, 260.0, 20.0, false, true, true);
+        assert_eq!(origin, Some(ScrollOrigin::Rendered));
     }
 
     #[test]

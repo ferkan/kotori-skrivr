@@ -16,7 +16,7 @@ use crate::markdown::{
     get_structured_file_type, get_tabular_file_type, rendered_editor_id, CodeExecutionUi,
     CsvViewer, EditorMode, MarkdownEditor, TreeViewer, WikilinkContext,
 };
-use crate::preview::{ScrollOrigin, SyncScrollState};
+use crate::preview::{ScrollOrigin, SyncScrollState, SPLIT_SCROLL_IDLE};
 use crate::state::{SpecialTabKind, TabContent, TabKind};
 use crate::theme::ThemeColors;
 use crate::ui::phosphor_icons::{phosphor_font, X};
@@ -2088,8 +2088,13 @@ impl FerriteApp {
 
                                     sync_state.track_pane_offsets(raw_off, pv_off);
 
+                                    // Follow the master pane every frame while the user
+                                    // scrolls, so both panes move together. Once the
+                                    // scroll goes idle, one last snap settles the
+                                    // follower and its echo is ignored.
+                                    let settling = sync_state.is_scroll_idle();
                                     if !sync_state.is_programmatic()
-                                        && sync_state.is_scroll_idle()
+                                        && (settling || sync_state.active_master().is_some())
                                     {
                                         let mut applied = false;
                                         match sync_state.scroll_origin() {
@@ -2156,10 +2161,14 @@ impl FerriteApp {
                                             }
                                             _ => {}
                                         }
-                                        if applied {
+                                        if applied && settling {
                                             sync_state.mark_programmatic();
                                             sync_state.clear_stored_anchors();
                                             ui.ctx().request_repaint();
+                                        } else if applied {
+                                            // The settle snap needs a frame after
+                                            // the idle gate opens.
+                                            ui.ctx().request_repaint_after(SPLIT_SCROLL_IDLE);
                                         }
                                     }
                                 }
