@@ -49,6 +49,8 @@ format_toolbar:
   show_side_panel: "Show side panel"
   heading_menu_tooltip: "Heading level"
   mermaid_menu: "Mermaid…"
+  insert_menu: "Insert"
+  mermaid_heading: "Mermaid diagram"
   mermaid_entry_tooltip: "Insert a Mermaid diagram at the cursor"
   mermaid_flowchart: "Flowchart"
   mermaid_sequence: "Sequence"
@@ -160,7 +162,8 @@ dialog:
 settings:
   title: "Settings"
   reset_all: "Reset All"
-  reset_tooltip: "Reset all settings to defaults"
+  reset_tooltip: "Reset all settings to defaults. Recent files and open tabs are kept."
+  reset_confirm: "Click again to reset"
   auto_save_hint: "Settings are saved automatically"
   default_view_hint: "View mode for new tabs (existing tabs retain their saved view mode)"
   font_size:
@@ -309,7 +312,7 @@ settings:
     files_count: "%{count} files"
   appearance:
     title: "Appearance"
-    accent_color: "Kotori Skrivr Accent"
+    accent_color: "Accent color"
     accent_color_hint: "Rendered headings (H1–H6), selection tint, tabs, and highlighted controls. Hyperlinks stay standard blue."
     accent_reset: "Reset color"
     language: "Language"
@@ -961,7 +964,7 @@ welcome:
     command_palette: "Command Palette"
   label:
     theme: "Theme"
-    accent_color: "Kotori Skrivr Accent"
+    accent_color: "Accent color"
     language: "Language"
   line_width_hint: "Limits how wide text lines can grow. Set a value for centered text in Zen Mode (%{key})."
   show_on_empty_launch: "Show welcome on empty launch"

@@ -50,7 +50,9 @@ pub const LIST_NUMBERED: &str = "\u{E008}";
 pub const LIST_LETTERED: &str = "\u{E009}";
 
 /// Outlined letter — document outline / table of contents.
+#[allow(dead_code)]
 pub const OUTLINE: &str = "\u{E00A}";
+
 /// Initial letter (drop cap).
 ///
 /// Present in the font but not currently wired to a command; markdown has no

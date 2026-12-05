@@ -2777,8 +2777,17 @@ impl FerriteApp {
                 }
 
                 if output.reset_requested {
-                    let default_settings = crate::config::Settings::default();
-                    self.state.settings = default_settings;
+                    // Reset preferences only: recent files, open tabs and the
+                    // window are history, not settings.
+                    let old = std::mem::take(&mut self.state.settings);
+                    self.state.settings = crate::config::Settings {
+                        recent_files: old.recent_files,
+                        recent_workspaces: old.recent_workspaces,
+                        last_open_tabs: old.last_open_tabs,
+                        active_tab_index: old.active_tab_index,
+                        window_size: old.window_size,
+                        ..Default::default()
+                    };
                     self.theme_manager.set_theme(self.state.settings.theme);
                     self.theme_manager
                         .sync_accent_rgb(self.state.settings.accent_color);

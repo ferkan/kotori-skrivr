@@ -30,12 +30,12 @@ use crate::markdown::formatting::{FormattingState, MarkdownFormatCommand};
 use crate::markdown::mermaid::{mermaid_kind_menu_label, MermaidTemplateKind};
 use crate::state::FileType;
 use crate::theme::{accent, ThemeColors};
-use crate::ui::phosphor_icons::{phosphor_font, CARET_DOWN, CARET_LEFT, CODE_BLOCK};
+use crate::ui::phosphor_icons::{phosphor_font, CARET_DOWN, CARET_LEFT, CODE_BLOCK, FOLDER_OPEN, PLUS_SQUARE};
 use crate::ui::skrivr_icons;
 use crate::ui::RibbonAction;
 use eframe::egui::{self, Color32, FontId, Ui, Vec2};
 use egui_phosphor::regular::{
-    CHECK, CLIPBOARD, EXPORT, FILE_MAGNIFYING_GLASS, FILE_PDF, FILE_PLUS, FILE_TEXT, FLOPPY_DISK,
+    CHECK, CLIPBOARD, EXPORT, FILE_MAGNIFYING_GLASS, FILE_PDF, FILE_PLUS, FLOPPY_DISK,
     FOLDERS, FOLDER_SIMPLE_MINUS, GLOBE, LIGHTNING, MAGNIFYING_GLASS, PRINTER, SPARKLE,
     TERMINAL_WINDOW,
 };
@@ -207,7 +207,7 @@ impl FormatToolbar {
 
         if file_icon_button(
             &mut button_ui,
-            FILE_TEXT,
+            FOLDER_OPEN,
             &format!("Open File ({})", cmd_chord("O")),
             true,
             colors,
@@ -524,45 +524,36 @@ impl FormatToolbar {
 
             button_ui.add_space(GROUP_GAP);
 
-            // In a narrow window the row runs into the right-aligned Export and
-            // Terminal group. Drop the least-used items first (Mermaid menu,
-            // then Table of Contents; both stay in the command palette) rather
-            // than draw over the right group.
+            // Less frequent insertions share one menu rather than a row of
+            // their own: a table of contents and the Mermaid templates.
+            // Dropped first in a narrow window; both stay in the palette.
             let room = button_ui.available_width();
-            let show_toc = room >= RIGHT_GROUP_RESERVE + 40.0;
-            let show_mermaid = room >= RIGHT_GROUP_RESERVE + 40.0 + GROUP_GAP + 110.0;
-
-            // Table of Contents
-            if show_toc && toolbar_icon_button(
-                &mut button_ui,
-                skrivr_icons::OUTLINE,
-                &format!(
-                    "Insert/Update Table of Contents ({})", cmd_chord("Shift+U")
-                ),
-                has_editor,
-                colors,
-            )
-            .clicked()
-            {
-                action = Some(RibbonAction::InsertToc);
-            }
-
-            button_ui.add_space(GROUP_GAP);
-
-            // Mermaid diagram templates
-            let mermaid_label_font = egui::TextStyle::Button.resolve(button_ui.style());
-            if show_mermaid {
+            if room >= RIGHT_GROUP_RESERVE + 60.0 {
                 menu_text_button(
                     &mut button_ui,
-                    "format_bar_mermaid_dropdown",
-                    &t!("format_toolbar.mermaid_menu"),
-                    mermaid_label_font,
-                    &t!("format_toolbar.mermaid_entry_tooltip"),
+                    "format_bar_insert_dropdown",
+                    PLUS_SQUARE,
+                    IconGlyphFont::Phosphor.font_id(),
+                    &t!("format_toolbar.insert_menu"),
                     has_editor,
                     false,
                     colors,
                     |ui| {
-                        ui.set_min_width(160.0);
+                        ui.set_min_width(200.0);
+                        if ui
+                            .selectable_label(
+                                false,
+                                format!("{} ({})", t!("shortcuts.commands.insert_toc"), cmd_chord("Shift+U")),
+                            )
+                            .clicked()
+                        {
+                            action = Some(RibbonAction::InsertToc);
+                        }
+                        ui.separator();
+                        ui.label(
+                            egui::RichText::new(t!("format_toolbar.mermaid_heading").to_string())
+                                .color(ui.visuals().weak_text_color()),
+                        );
                         for &kind in MermaidTemplateKind::ALL {
                             let label = mermaid_kind_menu_label(kind);
                             if ui
@@ -754,17 +745,6 @@ fn file_icon_button(
     colors: &ThemeColors,
 ) -> egui::Response {
     icon_button(ui, icon, IconGlyphFont::Phosphor, tooltip, enabled, false, colors)
-}
-
-/// Small icon button drawn from the bundled Skrivr set.
-fn toolbar_icon_button(
-    ui: &mut Ui,
-    icon: &str,
-    tooltip: &str,
-    enabled: bool,
-    colors: &ThemeColors,
-) -> egui::Response {
-    icon_button(ui, icon, IconGlyphFont::Skrivr, tooltip, enabled, false, colors)
 }
 
 /// Render a format button with active state highlighting.

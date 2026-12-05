@@ -207,6 +207,9 @@ pub struct SettingsPanel {
     update_state: UpdateState,
     /// Receiver for background update check result
     update_check_rx: Option<mpsc::Receiver<UpdateCheckResult>>,
+    /// Set by a first click on Reset All; a second click while armed
+    /// resets. Clicking anywhere else in the sidebar disarms it.
+    reset_armed: bool,
 }
 
 impl Default for SettingsPanel {
@@ -226,6 +229,7 @@ impl SettingsPanel {
             cached_monitor_info: None,
             update_state: UpdateState::default(),
             update_check_rx: None,
+            reset_armed: false,
         }
     }
 
@@ -319,6 +323,7 @@ impl SettingsPanel {
                             .inner;
 
                         if btn.clicked() {
+                            self.reset_armed = false;
                             self.active_section = section;
                             if section != SettingsSection::Keyboard {
                                 self.key_capture = None;
@@ -336,16 +341,26 @@ impl SettingsPanel {
                             ui.add_space(layout::SIDEBAR_ROW_INSET);
                             ui.add_sized(
                                 [sidebar_width - 2.0 * layout::SIDEBAR_ROW_INSET, 28.0],
-                                egui::Button::new(format!(
-                                    "{} {}",
-                                    ARROWS_COUNTER_CLOCKWISE,
-                                    t!("settings.reset_all")
-                                )),
+                                egui::Button::new(if self.reset_armed {
+                                    RichText::new(t!("settings.reset_confirm").to_string())
+                                        .color(ui.visuals().error_fg_color)
+                                } else {
+                                    RichText::new(format!(
+                                        "{} {}",
+                                        ARROWS_COUNTER_CLOCKWISE,
+                                        t!("settings.reset_all")
+                                    ))
+                                }),
                             )
                         })
                         .inner;
+                    // Resetting every preference is not undoable, so it takes
+                    // a second, deliberate click.
                     if reset.on_hover_text(t!("settings.reset_tooltip")).clicked() {
-                        output.reset_requested = true;
+                        if self.reset_armed {
+                            output.reset_requested = true;
+                        }
+                        self.reset_armed = !self.reset_armed;
                     }
                 });
 
