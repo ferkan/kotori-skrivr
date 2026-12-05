@@ -2755,6 +2755,13 @@ impl eframe::App for FerriteApp {
         // Show auto-save recovery dialog if there's a pending recovery
         self.show_auto_save_recovery_dialog(ctx);
 
+        // AppKit's Quit (⌘Q, the menu, the Dock) goes through the same check
+        // as the window's close button rather than ending the process.
+        crate::platform::route_quit_menu();
+        if crate::platform::take_quit_request() && self.handle_close_request() {
+            self.should_exit = true;
+        }
+
         // Handle close request from window
         if ctx.input(|i| i.viewport().close_requested()) && !self.handle_close_request() {
             // Cancel the close request - we need to show a confirmation dialog

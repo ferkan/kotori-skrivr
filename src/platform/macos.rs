@@ -42,6 +42,7 @@
 //! double-click while the app is running.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 /// Four-char codes from `AppleEvents.h` / `AEDataModel.h`.
@@ -55,6 +56,79 @@ mod codes {
     /// `'furl'` — `typeFileURL`. Finder may send aliases or bookmarks
     /// instead, so each item is coerced to this before being read.
     pub const FILE_URL: u32 = 0x6675_726c;
+    /// `'quit'` — `kAEQuitApplication`, sent by the Dock's Quit and at logout.
+    pub const QUIT_APPLICATION: u32 = 0x7175_6974;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Quit requests
+//
+// AppKit's Quit (the menu item, ⌘Q, the Dock) calls `-[NSApp terminate:]`,
+// which ends the process without the window ever seeing a close request, so
+// the unsaved-changes prompt never ran. Owning the delegate to answer
+// `applicationShouldTerminate:` is not possible (winit owns it), so Quit is
+// routed here instead: it raises a flag the frame loop handles exactly like
+// the window's close button.
+// ─────────────────────────────────────────────────────────────────────────────
+
+static QUIT_REQUESTED: AtomicBool = AtomicBool::new(false);
+static QUIT_MENU_ROUTED: AtomicBool = AtomicBool::new(false);
+/// The leaked handler, so the frame loop can make it the Quit item's target.
+static HANDLER: AtomicPtr<OpenDocumentsHandler> = AtomicPtr::new(std::ptr::null_mut());
+
+fn request_quit() {
+    QUIT_REQUESTED.store(true, Ordering::SeqCst);
+    if let Ok(slot) = repaint_ctx().lock() {
+        if let Some(ctx) = slot.as_ref() {
+            ctx.request_repaint();
+        }
+    }
+}
+
+/// Whether the user asked to quit through AppKit since the last call.
+pub fn take_quit_request() -> bool {
+    QUIT_REQUESTED.swap(false, Ordering::SeqCst)
+}
+
+/// Points the app menu's Quit item at [`request_quit`] instead of
+/// `terminate:`. winit builds the menu during launch, after any observer this
+/// module could register runs, so the frame loop calls this until it finds
+/// the item. Must run on the main thread.
+pub fn route_quit_menu() {
+    if QUIT_MENU_ROUTED.load(Ordering::Relaxed) {
+        return;
+    }
+    let handler = HANDLER.load(Ordering::SeqCst);
+    if handler.is_null() {
+        return;
+    }
+    unsafe {
+        let app: Option<Retained<NSObject>> =
+            msg_send![objc2::class!(NSApplication), sharedApplication];
+        let Some(app) = app else { return };
+        let menu: Option<Retained<NSObject>> = msg_send![&*app, mainMenu];
+        let Some(menu) = menu else { return };
+        let count: isize = msg_send![&*menu, numberOfItems];
+        for i in 0..count {
+            let item: Option<Retained<NSObject>> = msg_send![&*menu, itemAtIndex: i];
+            let Some(item) = item else { continue };
+            let submenu: Option<Retained<NSObject>> = msg_send![&*item, submenu];
+            let Some(submenu) = submenu else { continue };
+            let sub_count: isize = msg_send![&*submenu, numberOfItems];
+            for j in 0..sub_count {
+                let entry: Option<Retained<NSObject>> = msg_send![&*submenu, itemAtIndex: j];
+                let Some(entry) = entry else { continue };
+                let action: Option<Sel> = msg_send![&*entry, action];
+                if action == Some(sel!(terminate:)) {
+                    let _: () = msg_send![&*entry, setTarget: &*handler];
+                    let _: () = msg_send![&*entry, setAction: sel!(requestQuit:)];
+                    QUIT_MENU_ROUTED.store(true, Ordering::Relaxed);
+                    log::debug!("routed the Quit menu item through the unsaved-changes check");
+                    return;
+                }
+            }
+        }
+    }
 }
 
 fn pending_paths() -> &'static Mutex<Vec<PathBuf>> {
@@ -103,7 +177,7 @@ fn queue_paths(paths: Vec<PathBuf>) {
 }
 
 use objc2::rc::Retained;
-use objc2::runtime::NSObject;
+use objc2::runtime::{NSObject, Sel};
 use objc2::{define_class, msg_send, sel, AllocAnyThread};
 use objc2_foundation::{
     NSAppleEventDescriptor, NSAppleEventManager, NSNotificationCenter, NSObjectProtocol, NSString,
@@ -127,6 +201,20 @@ define_class!(
             _reply: &NSAppleEventDescriptor,
         ) {
             queue_paths(paths_from_event(event));
+        }
+
+        #[unsafe(method(handleQuitEvent:withReplyEvent:))]
+        fn handle_quit_event(
+            &self,
+            _event: &NSAppleEventDescriptor,
+            _reply: &NSAppleEventDescriptor,
+        ) {
+            request_quit();
+        }
+
+        #[unsafe(method(requestQuit:))]
+        fn request_quit_action(&self, _sender: Option<&NSObject>) {
+            request_quit();
         }
 
         #[unsafe(method(applicationWillFinishLaunching:))]
@@ -174,7 +262,7 @@ fn paths_from_event(event: &NSAppleEventDescriptor) -> Vec<PathBuf> {
 }
 
 impl OpenDocumentsHandler {
-    /// Claim `'aevt'`/`'odoc'` for this object.
+    /// Claim `'aevt'`/`'odoc'` and `'aevt'`/`'quit'` for this object.
     fn install_handler(&self) {
         let manager = NSAppleEventManager::sharedAppleEventManager();
         unsafe {
@@ -184,6 +272,13 @@ impl OpenDocumentsHandler {
                 andSelector: sel!(handleAppleEvent:withReplyEvent:),
                 forEventClass: codes::CORE_EVENT_CLASS,
                 andEventID: codes::OPEN_DOCUMENTS,
+            ];
+            let _: () = msg_send![
+                &*manager,
+                setEventHandler: self,
+                andSelector: sel!(handleQuitEvent:withReplyEvent:),
+                forEventClass: codes::CORE_EVENT_CLASS,
+                andEventID: codes::QUIT_APPLICATION,
             ];
         }
     }
@@ -226,6 +321,6 @@ pub fn init_app_delegate() {
         );
     }
 
-    std::mem::forget(handler);
+    HANDLER.store(Retained::into_raw(handler), Ordering::SeqCst);
     log::debug!("scheduled 'odoc' Apple Event handler registration");
 }
