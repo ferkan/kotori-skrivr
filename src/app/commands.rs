@@ -38,7 +38,7 @@ pub fn all_palette_commands() -> Vec<PaletteCommand> {
 
 fn icon_for_command(cmd: ShortcutCommand) -> &'static str {
     use crate::ui::phosphor_icons::{
-        ARROWS_IN, ARROW_CLOCKWISE, ARROW_COUNTER_CLOCKWISE, ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT,
+        FLOWER_LOTUS, ARROW_CLOCKWISE, ARROW_COUNTER_CLOCKWISE, ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT,
         ARROW_UP, BRACKETS_CURLY, CARET_DOWN, CARET_RIGHT, CARET_UP, CLIPBOARD, CODE, CORNERS_OUT,
         EYE, FILE_MAGNIFYING_GLASS, FILE_PDF, FILE_PLUS, FILE_TEXT, FLOPPY_DISK, FOLDERS, GEAR,
         GLOBE, IMAGE, INFO, LIGHTNING, LINK, LIST, LIST_BULLETS, LIST_CHECKS, LIST_NUMBERS,
@@ -63,7 +63,7 @@ fn icon_for_command(cmd: ShortcutCommand) -> &'static str {
         // View
         ShortcutCommand::ToggleViewMode => EYE,
         ShortcutCommand::CycleTheme => PALETTE,
-        ShortcutCommand::ToggleZenMode => ARROWS_IN,
+        ShortcutCommand::ToggleZenMode => FLOWER_LOTUS,
         ShortcutCommand::ToggleFullscreen => CORNERS_OUT,
         ShortcutCommand::ToggleOutline => LIST,
         ShortcutCommand::ToggleFileTree => TREE,

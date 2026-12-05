@@ -431,11 +431,10 @@ impl FormatToolbar {
                 heading_label_font(),
                 &t!("format_toolbar.heading_menu_tooltip"),
                 has_editor,
-                // The trigger carries the caret's current heading level, so it
-                // is a state readout as much as a control — it stays lit when
-                // the cursor is inside a heading, the way the B and I buttons
-                // do.
-                current_heading.is_some(),
+                // Never lit: the label already reads out the caret's level
+                // ("H1"), and a filled pill on top of it shouted from the bar
+                // whenever a document opened on its title.
+                false,
                 colors,
                 |ui| {
                     for level in 1..=6u8 {

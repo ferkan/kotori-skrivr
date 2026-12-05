@@ -7,7 +7,7 @@
 use super::FerriteApp;
 use crate::config::ViewMode;
 use crate::state::FileType;
-use crate::ui::phosphor_icons::{phosphor_font, ARROWS_IN, GEAR, NOTE_PENCIL};
+use crate::ui::phosphor_icons::{phosphor_font, FLOWER_LOTUS, GEAR, NOTE_PENCIL};
 use crate::ui::{TitleBarButton, ViewModeSegment, ViewSegmentAction};
 use eframe::egui;
 use log::debug;
@@ -538,7 +538,8 @@ impl FerriteApp {
 
                         ui.add_space(4.0);
 
-                        // Zen Mode toggle (ARROWS_IN — matches command palette)
+                        // Zen Mode toggle (a lotus, as in the command palette; arrows read as
+                        // "exit full screen")
                         let zen_tooltip = if zen_mode_active {
                             t!("zen.exit")
                         } else {
@@ -546,7 +547,7 @@ impl FerriteApp {
                         };
                         if TitleBarButton::show(
                             ui,
-                            ARROWS_IN,
+                            FLOWER_LOTUS,
                             &format!(
                                 "{} ({})",
                                 zen_tooltip,
