@@ -9,7 +9,7 @@ use crate::app::commands::{all_palette_commands, PaletteCommand};
 use crate::config::{KeyboardShortcuts, ShortcutCommand};
 use crate::ui::icons::phosphor_rich_text;
 use rust_i18n::t;
-use eframe::egui::{self, Color32, Key, LayerId, Order, Pos2, RichText, Sense};
+use eframe::egui::{self, Color32, Key, Pos2, RichText, Sense};
 use fuzzy_matcher::skim::SkimMatcherV2;
 use fuzzy_matcher::FuzzyMatcher;
 use std::collections::VecDeque;
@@ -139,25 +139,15 @@ impl CommandPalette {
         } else {
             Color32::from_rgb(100, 100, 110)
         };
-        let selected_bg = if is_dark {
-            Color32::from_rgb(55, 65, 85)
-        } else {
-            Color32::from_rgb(220, 230, 245)
-        };
-        let hover_bg = if is_dark {
-            Color32::from_rgb(45, 50, 60)
-        } else {
-            Color32::from_rgb(235, 240, 248)
-        };
+        // Row highlights are tints of the theme's selection (accent) colour,
+        // so they follow the accent instead of a fixed blue.
+        let accent = ctx.global_style().visuals.selection.bg_fill;
+        let selected_bg = accent.gamma_multiply(if is_dark { 0.45 } else { 0.22 });
+        let hover_bg = accent.gamma_multiply(if is_dark { 0.22 } else { 0.10 });
         let shortcut_bg = if is_dark {
             Color32::from_rgb(50, 50, 58)
         } else {
             Color32::from_rgb(230, 232, 238)
-        };
-        let category_color = if is_dark {
-            Color32::from_rgb(100, 140, 200)
-        } else {
-            Color32::from_rgb(60, 100, 160)
         };
 
         // Detect actual mouse movement (not just sitting still over an item)
@@ -215,12 +205,12 @@ impl CommandPalette {
                         // Search input
                         ui.horizontal(|ui| {
                             ui.add_space(12.0);
-                            ui.label(RichText::new(">").font(crate::fonts::chrome_bold_font(16.0)).color(category_color));
+                            ui.label(RichText::new(">").font(crate::fonts::chrome_bold_font(16.0)).color(secondary_color));
                             ui.add_space(4.0);
 
                             let response = ui.add(
                                 egui::TextEdit::singleline(&mut self.query)
-                                    .hint_text("Type a command...")
+                                    .hint_text(t!("command_palette.placeholder").to_string())
                                     .frame(egui::Frame::NONE)
                                     .desired_width(470.0)
                                     .font(egui::TextStyle::Body),
@@ -242,7 +232,7 @@ impl CommandPalette {
                             ui.horizontal(|ui| {
                                 ui.add_space(16.0);
                                 ui.label(
-                                    RichText::new("No matching commands")
+                                    RichText::new(t!("command_palette.no_results").to_string())
                                         .color(secondary_color)
                                         .italics(),
                                 );
@@ -270,9 +260,8 @@ impl CommandPalette {
                                             ui.add_space(12.0);
                                             ui.label(
                                                 RichText::new(cat)
-                                                    .color(category_color)
-                                                    .small()
-                                                    .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)),
+                                                    .color(secondary_color)
+                                                    .size(crate::theme::typescale::chrome::MINIMUM),
                                             );
                                         });
                                         ui.add_space(2.0);
@@ -280,6 +269,9 @@ impl CommandPalette {
                                     }
                                 }
 
+                                // Reserve a slot under the row's text for its
+                                // highlight, filled once the row rect is known.
+                                let highlight_slot = ui.painter().add(egui::Shape::Noop);
                                 // Row content
                                 let row_response = ui
                                     .horizontal(|ui| {
@@ -293,14 +285,14 @@ impl CommandPalette {
                                         ui.label(
                                             RichText::new(result.command.label())
                                                 .color(text_color)
-                                                .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)),
+                                                .size(crate::theme::typescale::chrome::BODY),
                                         );
 
                                         // Recent indicator
                                         if result.is_recent && !self.query.is_empty() {
                                             ui.add_space(4.0);
                                             ui.label(
-                                                RichText::new("recent")
+                                                RichText::new(t!("command_palette.recent").to_lowercase())
                                                     .color(secondary_color)
                                                     .small()
                                                     .italics(),
@@ -349,14 +341,18 @@ impl CommandPalette {
 
                                 let show_highlight = is_selected || response.hovered();
                                 if show_highlight {
-                                    let bg_layer = LayerId::new(
-                                        Order::Background,
-                                        ui.id().with(("palette_bg", idx)),
+                                    // Span the panel's content width, inside its frame.
+                                    let fill_rect = egui::Rect::from_x_y_ranges(
+                                        ui.max_rect().x_range().expand(4.0),
+                                        row_rect.y_range(),
                                     );
-                                    ui.ctx().layer_painter(bg_layer).rect_filled(
-                                        row_rect,
-                                        4.0,
-                                        if is_selected { selected_bg } else { hover_bg },
+                                    ui.painter().set(
+                                        highlight_slot,
+                                        egui::Shape::rect_filled(
+                                            fill_rect,
+                                            4.0,
+                                            if is_selected { selected_bg } else { hover_bg },
+                                        ),
                                     );
                                 }
 
@@ -375,7 +371,7 @@ impl CommandPalette {
                         ui.horizontal(|ui| {
                             ui.add_space(12.0);
                             ui.label(
-                                RichText::new("↑↓ Navigate  ⏎ Execute  Esc Close")
+                                RichText::new(t!("command_palette.keyboard_hints").to_string())
                                     .color(secondary_color)
                                     .small(),
                             );

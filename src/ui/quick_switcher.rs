@@ -12,7 +12,7 @@
 use crate::ui::icons::phosphor_rich_text;
 use crate::ui::phosphor_icons::{self, MAGNIFYING_GLASS, TIMER};
 use crate::workspaces::FileIndexProgress;
-use eframe::egui::{self, Color32, Key, LayerId, Order, RichText, Sense};
+use eframe::egui::{self, Color32, Key, RichText, Sense};
 use fuzzy_matcher::skim::SkimMatcherV2;
 use fuzzy_matcher::FuzzyMatcher;
 use rust_i18n::t;
@@ -277,17 +277,12 @@ impl QuickSwitcher {
             Color32::from_rgb(100, 100, 110)
         };
 
-        let selected_bg = if is_dark {
-            Color32::from_rgb(55, 65, 85)
-        } else {
-            Color32::from_rgb(220, 230, 245)
-        };
+        // Row highlights are tints of the theme's selection (accent) colour,
+        // so they follow the accent instead of a fixed blue.
+        let accent = ctx.global_style().visuals.selection.bg_fill;
+        let selected_bg = accent.gamma_multiply(if is_dark { 0.45 } else { 0.22 });
 
-        let hover_bg = if is_dark {
-            Color32::from_rgb(45, 50, 60)
-        } else {
-            Color32::from_rgb(235, 240, 248)
-        };
+        let hover_bg = accent.gamma_multiply(if is_dark { 0.22 } else { 0.10 });
 
         // Handle keyboard shortcuts while open
         ctx.input(|i| {
@@ -381,6 +376,9 @@ impl QuickSwitcher {
                             for (idx, result) in results.iter().enumerate() {
                                 let is_selected = idx == self.selected_index;
 
+                                // Reserve a slot under the row's text for its
+                                // highlight, filled once the row rect is known.
+                                let highlight_slot = ui.painter().add(egui::Shape::Noop);
                                 // Draw content first with horizontal layout
                                 let row_response = ui
                                     .horizontal(|ui| {
@@ -444,18 +442,15 @@ impl QuickSwitcher {
                                     self.selected_index = idx;
                                 }
 
-                                // Draw background behind content using background layer
                                 let show_highlight = is_selected || response.hovered();
                                 if show_highlight {
-                                    // Paint to background layer so it appears behind text
-                                    let bg_layer = LayerId::new(
-                                        Order::Background,
-                                        ui.id().with(("row_bg", idx)),
-                                    );
-                                    ui.ctx().layer_painter(bg_layer).rect_filled(
-                                        row_rect,
-                                        4.0,
-                                        if is_selected { selected_bg } else { hover_bg },
+                                    ui.painter().set(
+                                        highlight_slot,
+                                        egui::Shape::rect_filled(
+                                            row_rect,
+                                            4.0,
+                                            if is_selected { selected_bg } else { hover_bg },
+                                        ),
                                     );
                                 }
 

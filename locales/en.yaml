@@ -1116,3 +1116,6 @@ file_dialog:
 
 command_palette:
   recent: "Recent"
+  placeholder: "Type a command…"
+  no_results: "No matching commands"
+  keyboard_hints: "↑↓ Navigate  ⏎ Run  Esc Close"

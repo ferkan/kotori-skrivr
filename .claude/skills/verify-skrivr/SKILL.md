@@ -107,9 +107,10 @@ to the new mode's editor. If the arrow keys do nothing after a switch, that's a 
 not a harness quirk. It was a real bug, fixed 2026-12-04 in `Tab::set_view_mode`. Report it,
 and don't work around it with a click.
 
-**Caret placement:** `cmd+key:down` moves the caret **one line**, not to the end of the
-document. To put the caret at a known place, count lines from the top (`key:down` ×N).
-You can also type into a document whose layout you created yourself.
+**Caret placement:** the macOS conventions hold. `cmd+key:up` / `cmd+key:down` reach the
+document start and end, `cmd+key:left` / `cmd+key:right` the line edges, and
+`alt+key:left` / `alt+key:right` move by word. To reach a given line, go to the top and
+count down (`key:down` ×N), or use Go to Line (`cmd+l`).
 
 ## Evidence
 
