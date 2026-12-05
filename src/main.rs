@@ -302,7 +302,10 @@ fn main() -> eframe::Result<()> {
         .with_decorations(false)
         .with_transparent(true)
         .with_inner_size([window_size.width, window_size.height])
-        .with_min_inner_size([400.0, 300.0]);
+        // Narrowest width at which the title bar and toolbar still fit
+        // without overlapping (the toolbar drops its Mermaid and TOC items
+        // first, see `format_toolbar::RIGHT_GROUP_RESERVE`).
+        .with_min_inner_size([720.0, 420.0]);
 
     // On macOS keep the native window frame but let the content run under a
     // transparent title bar: AppKit then draws the real traffic lights over

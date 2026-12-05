@@ -63,6 +63,10 @@ const BUTTON_RADIUS: u8 = 7;
 /// glance, which a 1 px line at 7 px of padding never quite managed.
 const GROUP_GAP: f32 = 14.0;
 
+/// Width kept free at the right of the toolbar row for the right-aligned
+/// Export and Terminal buttons, so the format groups never draw over them.
+const RIGHT_GROUP_RESERVE: f32 = 120.0;
+
 /// Gap between controls *within* a group. Tighter than the old flat 4 px:
 /// the hover lozenges are what separate neighbours now, and a group whose
 /// members nearly touch is what makes the gaps between groups legible.
@@ -517,8 +521,16 @@ impl FormatToolbar {
 
             button_ui.add_space(GROUP_GAP);
 
+            // In a narrow window the row runs into the right-aligned Export and
+            // Terminal group. Drop the least-used items first (Mermaid menu,
+            // then Table of Contents; both stay in the command palette) rather
+            // than draw over the right group.
+            let room = button_ui.available_width();
+            let show_toc = room >= RIGHT_GROUP_RESERVE + 40.0;
+            let show_mermaid = room >= RIGHT_GROUP_RESERVE + 40.0 + GROUP_GAP + 110.0;
+
             // Table of Contents
-            if toolbar_icon_button(
+            if show_toc && toolbar_icon_button(
                 &mut button_ui,
                 skrivr_icons::OUTLINE,
                 &format!(
@@ -536,31 +548,33 @@ impl FormatToolbar {
 
             // Mermaid diagram templates
             let mermaid_label_font = egui::TextStyle::Button.resolve(button_ui.style());
-            menu_text_button(
-                &mut button_ui,
-                "format_bar_mermaid_dropdown",
-                &t!("format_toolbar.mermaid_menu"),
-                mermaid_label_font,
-                &t!("format_toolbar.mermaid_entry_tooltip"),
-                has_editor,
-                false,
-                colors,
-                |ui| {
-                    ui.set_min_width(160.0);
-                    for &kind in MermaidTemplateKind::ALL {
-                        let label = mermaid_kind_menu_label(kind);
-                        if ui
-                            .selectable_label(false, &label)
-                            .on_hover_text(t!("format_toolbar.mermaid_entry_tooltip").to_string())
-                            .clicked()
-                        {
-                            action = Some(RibbonAction::Format(
-                                MarkdownFormatCommand::InsertMermaid(kind),
-                            ));
+            if show_mermaid {
+                menu_text_button(
+                    &mut button_ui,
+                    "format_bar_mermaid_dropdown",
+                    &t!("format_toolbar.mermaid_menu"),
+                    mermaid_label_font,
+                    &t!("format_toolbar.mermaid_entry_tooltip"),
+                    has_editor,
+                    false,
+                    colors,
+                    |ui| {
+                        ui.set_min_width(160.0);
+                        for &kind in MermaidTemplateKind::ALL {
+                            let label = mermaid_kind_menu_label(kind);
+                            if ui
+                                .selectable_label(false, &label)
+                                .on_hover_text(t!("format_toolbar.mermaid_entry_tooltip").to_string())
+                                .clicked()
+                            {
+                                action = Some(RibbonAction::Format(
+                                    MarkdownFormatCommand::InsertMermaid(kind),
+                                ));
+                            }
                         }
-                    }
-                },
-            );
+                    },
+                );
+            }
         }
 
         // ── Right-aligned: Export + Terminal ────────────────────────────
