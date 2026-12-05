@@ -785,6 +785,7 @@ common:
 # Code blocks and widgets
 widgets:
   code_block:
+    plain_label: "Code"
     copy_tooltip: "Copy to clipboard"
     finish_tooltip: "Finish editing"
     edit_tooltip: "Edit code"

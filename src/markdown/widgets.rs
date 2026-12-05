@@ -3861,24 +3861,37 @@ impl<'a> EditableCodeBlock<'a> {
                             });
                     } else {
                         // Language label in view mode
+                        // Chrome text, not code: the UI face at the small
+                        // chrome size, so it reads as a caption.
                         let display = if self.data.language.is_empty() {
-                            "Code"
+                            t!("widgets.code_block.plain_label").to_string()
                         } else {
-                            language_display_name(&self.data.language)
+                            language_display_name(&self.data.language).to_string()
                         };
                         ui.label(
                             RichText::new(display)
                                 .color(colors.muted)
-                                .font(FontId::monospace(self.font_size * 0.8))
-                                .italics(),
+                                .size(crate::theme::typescale::chrome::SMALL),
                         );
                     }
 
                     // Push buttons to the right
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        // Frameless icon buttons: the block's own frame is
+                        // the container, so a second set of frames is noise.
+                        let icon_button = |ui: &mut Ui, icon: &str| {
+                            let resp = ui.add(
+                                egui::Button::new(phosphor_rich_text(icon, 14.0).color(colors.muted))
+                                    .frame(false),
+                            );
+                            if resp.hovered() {
+                                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                            }
+                            resp
+                        };
+
                         // Copy button
-                        if ui
-                            .add(egui::Button::new(t!("common.copy").to_string()).small())
+                        if icon_button(ui, egui_phosphor::regular::COPY)
                             .on_hover_text(t!("widgets.code_block.copy_tooltip").to_string())
                             .clicked()
                         {
@@ -3887,9 +3900,12 @@ impl<'a> EditableCodeBlock<'a> {
                         }
 
                         // Edit/Done button - ONLY way to toggle edit mode
-                        let edit_text = if self.data.is_editing { "Done" } else { "Edit" };
-                        if ui
-                            .add(egui::Button::new(edit_text).small())
+                        let edit_icon = if self.data.is_editing {
+                            CHECK
+                        } else {
+                            egui_phosphor::regular::PENCIL_SIMPLE
+                        };
+                        if icon_button(ui, edit_icon)
                             .on_hover_text(if self.data.is_editing {
                                 t!("widgets.code_block.finish_tooltip").to_string()
                             } else {

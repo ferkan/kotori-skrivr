@@ -3858,26 +3858,31 @@ fn render_list_item_with_structural_keys(
                     }
                 }
             }
-            ui.add_space(2.0);
+            ui.add_space(4.0);
         } else {
             let marker = match list_type {
                 ListType::Bullet => {
                     if indent_level == 0 {
-                        "\u{2022}" // bullet â€¢
+                        "\u{2022}" // bullet •
                     } else {
-                        "\u{25E6}" // white bullet â—¦
+                        "\u{25E6}" // white bullet ◦
                     }
                 }
                 .to_string(),
                 ListType::Ordered { delimiter, .. } => format!("{}{}", item_number, delimiter),
             };
 
-            ui.label(
-                RichText::new(&marker)
-                    .color(colors.list_marker)
-                    .font(FontId::new(font_size, font_family.clone())),
-            );
-            ui.add_space(4.0);
+            // Markers share the checkbox's slot width, so a bullet item's
+            // text starts on the same column as a task item's.
+            let marker_slot = ui.spacing().interact_size.y.min(font_size * line_height);
+            let marker_rect = ui
+                .label(
+                    RichText::new(&marker)
+                        .color(colors.list_marker)
+                        .font(FontId::new(font_size, font_family.clone())),
+                )
+                .rect;
+            ui.add_space((marker_slot - marker_rect.width()).max(0.0) + 4.0);
         }
 
         // Render item content
@@ -4589,24 +4594,18 @@ fn render_code_block(
     // Note: The EditableCodeBlock widget has its own internal horizontal scroll area
     // for the code content, so we don't need an outer scroll wrapper here.
     // We use ui.indent() to add the base indent while preserving proper layout.
-    let output = ui
-        .indent(code_block_id.with("indent"), |ui| {
-            // Override indent amount (default is 18.0 which is too much)
-            let saved_indent = ui.spacing().indent;
-            ui.spacing_mut().indent = BASE_INDENT;
+    let output = indent_block(ui, code_block_id.with("indent"), BASE_INDENT, |ui| {
+        let result = EditableCodeBlock::new(&mut code_data)
+            .font_size(font_size)
+            .editor_font(editor_font.clone())
+            .dark_mode(dark_mode)
+            .colors(widget_colors)
+            .id(code_block_id)
+            .show(ui);
 
-            let result = EditableCodeBlock::new(&mut code_data)
-                .font_size(font_size)
-                .editor_font(editor_font.clone())
-                .dark_mode(dark_mode)
-                .colors(widget_colors)
-                .id(code_block_id)
-                .show(ui);
-
-            ui.spacing_mut().indent = saved_indent;
-            result
-        })
-        .inner;
+        result
+    })
+    .inner;
 
     // Update stored data
     ui.memory_mut(|mem| {
@@ -4738,23 +4737,17 @@ fn render_mermaid_block(
     // Add left indent and show mermaid block widget.
     // Note: The MermaidBlock widget has its own internal horizontal scroll area
     // for the diagram content, so we don't need an outer scroll wrapper here.
-    let output = ui
-        .indent(mermaid_block_id.with("indent"), |ui| {
-            // Override indent amount (default is 18.0 which is too much)
-            let saved_indent = ui.spacing().indent;
-            ui.spacing_mut().indent = BASE_INDENT;
+    let output = indent_block(ui, mermaid_block_id.with("indent"), BASE_INDENT, |ui| {
+        let result = MermaidBlock::new(&mut mermaid_data)
+            .font_size(font_size)
+            .dark_mode(dark_mode)
+            .colors(widget_colors)
+            .id(mermaid_block_id)
+            .show(ui);
 
-            let result = MermaidBlock::new(&mut mermaid_data)
-                .font_size(font_size)
-                .dark_mode(dark_mode)
-                .colors(widget_colors)
-                .id(mermaid_block_id)
-                .show(ui);
-
-            ui.spacing_mut().indent = saved_indent;
-            result
-        })
-        .inner;
+        result
+    })
+    .inner;
 
     // Update stored data
     ui.memory_mut(|mem| {
@@ -5227,26 +5220,31 @@ fn render_list_item(
                     }
                 }
             }
-            ui.add_space(2.0);
+            ui.add_space(4.0);
         } else {
             let marker = match list_type {
                 ListType::Bullet => {
                     if indent_level == 0 {
-                        "\u{2022}" // bullet â€¢
+                        "\u{2022}" // bullet •
                     } else {
-                        "\u{25E6}" // white bullet â—¦
+                        "\u{25E6}" // white bullet ◦
                     }
                 }
                 .to_string(),
                 ListType::Ordered { delimiter, .. } => format!("{}{}", item_number, delimiter),
             };
 
-            ui.label(
-                RichText::new(&marker)
-                    .color(colors.list_marker)
-                    .font(FontId::new(font_size, font_family.clone())),
-            );
-            ui.add_space(4.0);
+            // Markers share the checkbox's slot width, so a bullet item's
+            // text starts on the same column as a task item's.
+            let marker_slot = ui.spacing().interact_size.y.min(font_size * line_height);
+            let marker_rect = ui
+                .label(
+                    RichText::new(&marker)
+                        .color(colors.list_marker)
+                        .font(FontId::new(font_size, font_family.clone())),
+                )
+                .rect;
+            ui.add_space((marker_slot - marker_rect.width()).max(0.0) + 4.0);
         }
 
         // Render item content
@@ -6596,6 +6594,27 @@ pub fn cleanup_rendered_editor_memory(ctx: &egui::Context) {
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 // Tests
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+
+/// Indents a block by `amount` without egui's vertical guide line.
+///
+/// `Ui::indent` reads the indent width and the guide-line flag when it is
+/// called, so both are set on a scope around it (setting them inside the
+/// closure is too late). The themes turn the guide on for tree views; a
+/// rendered code or diagram block is not a tree, and the line read as a
+/// stray rule beside it.
+fn indent_block<R>(
+    ui: &mut Ui,
+    id: egui::Id,
+    amount: f32,
+    add_contents: impl FnOnce(&mut Ui) -> R,
+) -> egui::InnerResponse<R> {
+    ui.scope(|ui| {
+        ui.spacing_mut().indent = amount;
+        ui.visuals_mut().indent_has_left_vline = false;
+        ui.indent(id, add_contents)
+    })
+    .inner
+}
 
 #[cfg(test)]
 mod tests {
