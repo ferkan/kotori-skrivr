@@ -1070,6 +1070,7 @@ impl FerriteApp {
                                     .live_markdown(
                                         view_mode == ViewMode::LiveMarkdown && is_markdown_file
                                     )
+                                    .markdown_source(view_mode == ViewMode::Raw)
                                     .diagnostics(tab_diagnostics.clone());
 
                                 // Add search highlights if available
@@ -1594,6 +1595,7 @@ impl FerriteApp {
                                         .auto_close_brackets(auto_close_brackets)
                                         .vim_mode(vim_mode)
                                         .diagnostics(tab_diagnostics.clone())
+                                        .markdown_source(true)
                                         .pending_sync_scroll_offset(pending_editor_scroll);
 
                                     // Add search highlights if available

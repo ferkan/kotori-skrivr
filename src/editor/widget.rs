@@ -241,6 +241,7 @@ pub struct EditorWidget<'a> {
     /// this tab (`ViewMode::LiveMarkdown` and the file is markdown). See
     /// `.claude/skills/livemd/SKILL.md`.
     live_markdown: bool,
+    markdown_source: bool,
     /// LSP diagnostics for this file (set each frame from AppState).
     diagnostics: Vec<crate::lsp::state::DiagnosticEntry>,
 }
@@ -275,6 +276,7 @@ impl<'a> EditorWidget<'a> {
             diagnostics: Vec::new(),
             vim_mode: false,
             live_markdown: false,
+            markdown_source: false,
         }
     }
 
@@ -477,6 +479,15 @@ impl<'a> EditorWidget<'a> {
     #[must_use]
     pub fn live_markdown(mut self, enabled: bool) -> Self {
         self.live_markdown = enabled;
+        self
+    }
+
+    /// Show a markdown file as styled source (Raw and the Split editor):
+    /// every marker visible but muted, code in the mono face. Ignored for
+    /// non-markdown files and when `live_markdown` is on.
+    #[must_use]
+    pub fn markdown_source(mut self, enabled: bool) -> Self {
+        self.markdown_source = enabled;
         self
     }
 
@@ -731,7 +742,10 @@ impl<'a> EditorWidget<'a> {
             .as_ref()
             .map(|p| crate::state::FileType::from_path(p).is_markdown())
             .unwrap_or(false);
-        editor.set_live_markdown_enabled(self.live_markdown && is_markdown_file);
+        let live = self.live_markdown && is_markdown_file;
+        let source = self.markdown_source && is_markdown_file && !live;
+        editor.set_live_markdown_enabled(live || source);
+        editor.set_live_markdown_source_view(source);
 
         // Configure search highlights
         if let Some(ref highlights) = self.search_highlights {

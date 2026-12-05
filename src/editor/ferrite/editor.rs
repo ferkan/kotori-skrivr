@@ -252,6 +252,12 @@ pub struct FerriteEditor {
     /// which also gates this on the file actually being markdown. See
     /// `.claude/skills/livemd/SKILL.md`.
     pub(crate) live_markdown_enabled: bool,
+    /// Raw-mode markdown source view: the `livemd` pipeline with every line
+    /// revealed and headings kept at body size (bold). Markers show muted,
+    /// code uses the mono face and fence band, and the prose keeps the body
+    /// colour, where syntect painted whole list lines as markup and set code
+    /// in the body serif. Only meaningful with `live_markdown_enabled`.
+    pub(crate) livemd_source_view: bool,
     /// Per-line block context (fence tracking) for the current buffer,
     /// recomputed once per frame (not per line) when live markdown mode is
     /// active — see [`Self::refresh_livemd_contexts`].
@@ -334,6 +340,7 @@ impl FerriteEditor {
             vim_mode_enabled: false,
             vim_state: super::vim::VimState::new(),
             live_markdown_enabled: false,
+            livemd_source_view: false,
             livemd_contexts: Vec::new(),
         }
     }
@@ -409,6 +416,7 @@ impl FerriteEditor {
             vim_mode_enabled: false,
             vim_state: super::vim::VimState::new(),
             live_markdown_enabled: false,
+            livemd_source_view: false,
             livemd_contexts: Vec::new(),
         }
     }
@@ -3497,6 +3505,15 @@ impl FerriteEditor {
         }
     }
 
+    /// Selects the markdown source view (see `livemd_source_view`). Has an
+    /// effect only while live markdown is enabled.
+    pub fn set_live_markdown_source_view(&mut self, source_view: bool) {
+        if self.livemd_source_view != source_view {
+            self.livemd_source_view = source_view;
+            self.line_cache.invalidate();
+        }
+    }
+
     /// Recomputes per-line block context (fence tracking) for the whole
     /// buffer. Call this **once per frame** before the per-line render loop
     /// when live markdown mode is active — never per visible line, which
@@ -3529,10 +3546,11 @@ impl FerriteEditor {
     /// **revealed** (markers visible) when the primary cursor is on it, or
     /// any selection intersects it.
     pub(crate) fn livemd_line_revealed(&self, line_idx: usize) -> bool {
-        self.selections.iter().any(|sel| {
-            let (start, end) = sel.ordered();
-            line_idx >= start.line && line_idx <= end.line
-        })
+        self.livemd_source_view
+            || self.selections.iter().any(|sel| {
+                let (start, end) = sel.ordered();
+                line_idx >= start.line && line_idx <= end.line
+            })
     }
 
     /// Builds the `LineMap` for one line, honoring the reveal policy and the
@@ -3582,7 +3600,16 @@ impl FerriteEditor {
 
         let revealed = self.livemd_line_revealed(line_idx);
         let ctx = self.livemd_block_context_for(line_idx);
-        let spans = super::livemd::scan_line(source_line, ctx);
+        let mut spans = super::livemd::scan_line(source_line, ctx);
+        if self.livemd_source_view {
+            // Source view: a heading reads by weight, not size, so every
+            // line keeps one height and the source stays a plain column.
+            for span in &mut spans {
+                if span.style.heading.take().is_some() {
+                    span.style.bold = true;
+                }
+            }
+        }
         let heading_level = spans.iter().find_map(|s| s.style.heading);
 
         // A fenced line is entirely code, so its spans already share an ascent
@@ -4814,6 +4841,36 @@ mod tests {
 
         // Pixel 40 should be line 2
         assert_eq!(editor.view.pixel_to_line(40.0), 2);
+    }
+
+    /// Raw mode's markdown source view: every marker stays visible (all
+    /// lines revealed, wherever the caret is) and a heading keeps the body
+    /// row height, so the source reads as one even column.
+    #[test]
+    fn source_view_reveals_every_line_and_keeps_headings_at_body_height() {
+        let mut editor = FerriteEditor::from_string("# Title\n\nsome **bold** text\n");
+        editor.set_live_markdown_enabled(true);
+        editor.refresh_livemd_contexts();
+        let (_, _, live_heading) =
+            editor.livemd_styled_segments(0, "# Title", Color32::WHITE, Color32::TRANSPARENT);
+        let (_, _, body) = editor.livemd_styled_segments(
+            2,
+            "some **bold** text",
+            Color32::WHITE,
+            Color32::TRANSPARENT,
+        );
+        assert!(!editor.livemd_line_revealed(2), "Live hides markers off the caret line");
+        assert!(live_heading.line_height_px > body.line_height_px);
+
+        editor.set_live_markdown_source_view(true);
+        let (revealed, segments, heading) =
+            editor.livemd_styled_segments(0, "# Title", Color32::WHITE, Color32::TRANSPARENT);
+        assert!(revealed);
+        assert!(editor.livemd_line_revealed(2));
+        let text: String = segments.iter().map(|s| s.text.as_str()).collect();
+        assert_eq!(text, "# Title");
+        assert_eq!(heading.heading_level, None);
+        assert_eq!(heading.line_height_px, body.line_height_px);
     }
 
     #[test]
