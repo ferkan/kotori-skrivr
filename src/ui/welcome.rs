@@ -137,7 +137,9 @@ impl WelcomePanel {
                             settings.accent_color[1],
                             settings.accent_color[2],
                         );
-                        if ui.color_edit_button_srgba(&mut c).changed() {
+                        let swatch = ui.color_edit_button_srgba(&mut c);
+                        crate::ui::settings::outline_swatch(ui, &swatch);
+                        if swatch.changed() {
                             settings.accent_color = [c.r(), c.g(), c.b()];
                             changed = true;
                         }

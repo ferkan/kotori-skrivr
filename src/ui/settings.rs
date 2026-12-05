@@ -586,10 +586,9 @@ impl SettingsPanel {
         ui.horizontal(|ui| {
             ui.label(RichText::new(t!("settings.terminal.breathing_color").to_string()).font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)));
             ui.add_space(8.0);
-            if ui
-                .color_edit_button_srgba(&mut settings.terminal_breathing_color)
-                .changed()
-            {
+            let swatch = ui.color_edit_button_srgba(&mut settings.terminal_breathing_color);
+            outline_swatch(ui, &swatch);
+            if swatch.changed() {
                 changed = true;
             }
         });
@@ -2451,7 +2450,7 @@ impl SettingsPanel {
 
 /// Draws a hairline edge around a colour swatch so a dark colour on a dark
 /// panel (or a light one on a light panel) still reads as a control.
-fn outline_swatch(ui: &egui::Ui, swatch: &egui::Response) {
+pub(crate) fn outline_swatch(ui: &egui::Ui, swatch: &egui::Response) {
     let edge = ui.visuals().text_color().gamma_multiply(0.3);
     ui.painter().rect_stroke(
         swatch.rect,

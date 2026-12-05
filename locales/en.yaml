@@ -943,17 +943,17 @@ ribbon:
 
 # Welcome page (first launch)
 welcome:
-  subtitle: "Configure your editor to get started."
+  subtitle: "A few choices to make it yours. You can change any of them later in Settings."
   section:
     appearance: "Appearance"
-    accent_hint: "Rendered headings and UI highlights use this accent. Links stay classic blue."
+    accent_hint: "Rendered headings, the selection tint, tabs and highlighted controls use this color. Links stay standard blue."
     editor: "Editor"
     cjk: "CJK Font Preference"
     files: "Files"
     command_palette: "Command Palette"
   label:
     theme: "Theme"
-    accent_color: "Kotori Skrivr accent color"
+    accent_color: "Kotori Skrivr accent"
     language: "Language"
   line_width_hint: "Limits how wide text lines can grow. Set a value for centered text in Zen Mode (%{key})."
   show_on_empty_launch: "Show welcome on empty launch"
