@@ -2645,7 +2645,7 @@ pub struct Settings {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Current on-disk config schema version.
-pub const CURRENT_CONFIG_VERSION: u32 = 2;
+pub const CURRENT_CONFIG_VERSION: u32 = 3;
 
 /// Accent shipped before the warm palette — a cool blue tuned for dark chrome.
 const LEGACY_ACCENT_RGB: [u8; 3] = [100, 180, 255];
@@ -2691,6 +2691,13 @@ impl Settings {
             self.sync_scroll_enabled = true;
         }
 
+        // v2 → v3: every tab keeps a crash backup by default. The title-bar
+        // toggle that turned it on per tab is gone, so off was only ever the
+        // old default.
+        if self.config_version < 3 {
+            self.auto_save_enabled_default = true;
+        }
+
         self.config_version = CURRENT_CONFIG_VERSION;
         true
     }
@@ -2721,7 +2728,7 @@ impl Default for Settings {
             word_wrap: true,
             tab_size: 4,
             use_spaces: true,
-            auto_save_enabled_default: false,
+            auto_save_enabled_default: true,
             auto_save_delay_ms: 15000, // 15 seconds default
             quick_note_workflow: true,
 
@@ -4055,6 +4062,18 @@ mod tests {
         assert_eq!(s.accent_color, crate::theme::accent::DEFAULT_ACCENT_RGB);
         assert!(s.syntax_theme.is_empty(), "syntax theme should follow the UI theme");
         assert_eq!(s.config_version, CURRENT_CONFIG_VERSION);
+    }
+
+    /// Crash backups default to on, once, for configs saved before v3.
+    #[test]
+    fn test_migrate_turns_auto_save_backup_on() {
+        let mut s = Settings {
+            config_version: 2,
+            auto_save_enabled_default: false,
+            ..Settings::default()
+        };
+        assert!(s.migrate());
+        assert!(s.auto_save_enabled_default);
     }
 
     /// A config saved while sync scrolling defaulted to off gets it switched

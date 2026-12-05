@@ -4397,6 +4397,13 @@ impl AppState {
             self.recovery_conflicts.remove(&tab.id);
         }
 
+        // The user closed the tab, saving or discarding its edits. Either way
+        // its auto-save backup is stale, and leaving it would offer to
+        // "recover" discarded edits the next time the file opens.
+        if let Some(tab) = self.tabs.get(index) {
+            crate::config::delete_auto_save(tab.id, tab.path.as_ref());
+        }
+
         self.tabs.remove(index);
 
         if let Some(path) = ephemeral_pdf_path {

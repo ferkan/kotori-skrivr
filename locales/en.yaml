@@ -1085,6 +1085,7 @@ echo:
 
 # Title bar
 title_bar:
+  edited: "Edited"
   restore: "Restore"
   maximize: "Maximize"
 

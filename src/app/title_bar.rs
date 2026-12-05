@@ -64,11 +64,6 @@ impl FerriteApp {
                     .active_tab()
                     .map(|t| t.is_special())
                     .unwrap_or(false);
-                let auto_save_enabled = self
-                    .state
-                    .active_tab()
-                    .map(|t| t.auto_save_enabled)
-                    .unwrap_or(false);
                 let current_view_mode = self
                     .state
                     .active_tab()
@@ -82,7 +77,6 @@ impl FerriteApp {
                 let zen_mode_active = self.state.is_zen_mode();
 
                 // Track title bar actions
-                let mut title_bar_toggle_auto_save = false;
                 let mut title_bar_toggle_zen = false;
                 let mut title_bar_open_settings = false;
                 let mut title_bar_view_action: Option<ViewSegmentAction> = None;
@@ -121,15 +115,6 @@ impl FerriteApp {
                         egui::Label::new(egui::RichText::new(title).size(12.0).color(text_color))
                             .selectable(false),
                     );
-
-                    // Auto-save indicator (after filename) - only show for document tabs
-                    if has_editor && !is_special_tab {
-                        ui.add_space(8.0);
-                        if TitleBarButton::show_auto_save(ui, auto_save_enabled, is_dark).clicked()
-                        {
-                            title_bar_toggle_auto_save = true;
-                        }
-                    }
 
                     // Fill remaining space with draggable area, but EXCLUDE the button area
                     // on the right side to prevent drag response from consuming clicks
@@ -390,145 +375,148 @@ impl FerriteApp {
 
                         }
 
-                        // Fullscreen button - draw expand arrows icon
-                        let is_fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-                        let fullscreen_btn = ui.add(
-                            egui::Button::new(egui::RichText::new(" ").size(14.0))
-                                .frame(false)
-                                .min_size(egui::vec2(36.0, 22.0)),
-                        );
-                        if fullscreen_btn.hovered() || is_fullscreen {
-                            ui.painter().rect_filled(
-                                fullscreen_btn.rect,
-                                egui::CornerRadius::same(4),
-                                button_hover_color,
+                        // The green traffic light already toggles full screen on macOS.
+                        if !NATIVE_WINDOW_CONTROLS {
+                            // Fullscreen button - draw expand arrows icon
+                            let is_fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+                            let fullscreen_btn = ui.add(
+                                egui::Button::new(egui::RichText::new(" ").size(14.0))
+                                    .frame(false)
+                                    .min_size(egui::vec2(36.0, 22.0)),
                             );
-                        }
-                        // Draw fullscreen icon using corner-bracket shapes.
-                        //   Enter fullscreen: ⌜⌝⌞⌟  – L-brackets at outer corners, arms pointing in.
-                        //   Exit  fullscreen: inverse – brackets facing inward, arms pointing out.
-                        let cx = fullscreen_btn.rect.center().x;
-                        let cy = fullscreen_btn.rect.center().y;
-                        let d = 4.5_f32; // corner distance from center
-                        let a = 2.5_f32; // arm length
-                        let stroke = egui::Stroke::new(1.5, text_color);
-                        if is_fullscreen {
-                            // Compress icon: inward-facing brackets (vertex near center, arms outward)
-                            // TL
-                            ui.painter().line_segment(
-                                [
-                                    egui::pos2(cx - d + a, cy - d + a),
-                                    egui::pos2(cx - d, cy - d + a),
-                                ],
-                                stroke,
-                            ); // ← left
-                            ui.painter().line_segment(
-                                [
-                                    egui::pos2(cx - d + a, cy - d + a),
-                                    egui::pos2(cx - d + a, cy - d),
-                                ],
-                                stroke,
-                            ); // ↑ up
-                               // TR
-                            ui.painter().line_segment(
-                                [
-                                    egui::pos2(cx + d - a, cy - d + a),
-                                    egui::pos2(cx + d, cy - d + a),
-                                ],
-                                stroke,
-                            ); // → right
-                            ui.painter().line_segment(
-                                [
-                                    egui::pos2(cx + d - a, cy - d + a),
-                                    egui::pos2(cx + d - a, cy - d),
-                                ],
-                                stroke,
-                            ); // ↑ up
-                               // BL
-                            ui.painter().line_segment(
-                                [
-                                    egui::pos2(cx - d + a, cy + d - a),
-                                    egui::pos2(cx - d, cy + d - a),
-                                ],
-                                stroke,
-                            ); // ← left
-                            ui.painter().line_segment(
-                                [
-                                    egui::pos2(cx - d + a, cy + d - a),
-                                    egui::pos2(cx - d + a, cy + d),
-                                ],
-                                stroke,
-                            ); // ↓ down
-                               // BR
-                            ui.painter().line_segment(
-                                [
-                                    egui::pos2(cx + d - a, cy + d - a),
-                                    egui::pos2(cx + d, cy + d - a),
-                                ],
-                                stroke,
-                            ); // → right
-                            ui.painter().line_segment(
-                                [
-                                    egui::pos2(cx + d - a, cy + d - a),
-                                    egui::pos2(cx + d - a, cy + d),
-                                ],
-                                stroke,
-                            ); // ↓ down
-                        } else {
-                            // Expand icon: outer-facing brackets (vertex at corner, arms pointing in)
-                            // TL
-                            ui.painter().line_segment(
-                                [egui::pos2(cx - d, cy - d), egui::pos2(cx - d + a, cy - d)],
-                                stroke,
-                            ); // → right
-                            ui.painter().line_segment(
-                                [egui::pos2(cx - d, cy - d), egui::pos2(cx - d, cy - d + a)],
-                                stroke,
-                            ); // ↓ down
-                               // TR
-                            ui.painter().line_segment(
-                                [egui::pos2(cx + d, cy - d), egui::pos2(cx + d - a, cy - d)],
-                                stroke,
-                            ); // ← left
-                            ui.painter().line_segment(
-                                [egui::pos2(cx + d, cy - d), egui::pos2(cx + d, cy - d + a)],
-                                stroke,
-                            ); // ↓ down
-                               // BL
-                            ui.painter().line_segment(
-                                [egui::pos2(cx - d, cy + d), egui::pos2(cx - d + a, cy + d)],
-                                stroke,
-                            ); // → right
-                            ui.painter().line_segment(
-                                [egui::pos2(cx - d, cy + d), egui::pos2(cx - d, cy + d - a)],
-                                stroke,
-                            ); // ↑ up
-                               // BR
-                            ui.painter().line_segment(
-                                [egui::pos2(cx + d, cy + d), egui::pos2(cx + d - a, cy + d)],
-                                stroke,
-                            ); // ← left
-                            ui.painter().line_segment(
-                                [egui::pos2(cx + d, cy + d), egui::pos2(cx + d, cy + d - a)],
-                                stroke,
-                            ); // ↑ up
-                        }
-                        if fullscreen_btn.clicked() {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(
-                                !is_fullscreen,
-                            ));
-                        }
-                        let fs_tooltip = if is_fullscreen {
-                            t!("tooltip.fullscreen_exit", key = self.state.settings.keyboard_shortcuts.get(crate::config::ShortcutCommand::ToggleFullscreen).display_string())
-                        } else {
-                            t!("tooltip.fullscreen_enter", key = self.state.settings.keyboard_shortcuts.get(crate::config::ShortcutCommand::ToggleFullscreen).display_string())
-                        };
-                        let fs_label = fs_tooltip.to_string();
-                        crate::ui::a11y::name_widget(&fullscreen_btn, &fs_label, true);
-                        crate::ui::a11y::focus_ring(ui, &fullscreen_btn, 4);
-                        fullscreen_btn.on_hover_text(fs_label);
+                            if fullscreen_btn.hovered() || is_fullscreen {
+                                ui.painter().rect_filled(
+                                    fullscreen_btn.rect,
+                                    egui::CornerRadius::same(4),
+                                    button_hover_color,
+                                );
+                            }
+                            // Draw fullscreen icon using corner-bracket shapes.
+                            //   Enter fullscreen: ⌜⌝⌞⌟  – L-brackets at outer corners, arms pointing in.
+                            //   Exit  fullscreen: inverse – brackets facing inward, arms pointing out.
+                            let cx = fullscreen_btn.rect.center().x;
+                            let cy = fullscreen_btn.rect.center().y;
+                            let d = 4.5_f32; // corner distance from center
+                            let a = 2.5_f32; // arm length
+                            let stroke = egui::Stroke::new(1.5, text_color);
+                            if is_fullscreen {
+                                // Compress icon: inward-facing brackets (vertex near center, arms outward)
+                                // TL
+                                ui.painter().line_segment(
+                                    [
+                                        egui::pos2(cx - d + a, cy - d + a),
+                                        egui::pos2(cx - d, cy - d + a),
+                                    ],
+                                    stroke,
+                                ); // ← left
+                                ui.painter().line_segment(
+                                    [
+                                        egui::pos2(cx - d + a, cy - d + a),
+                                        egui::pos2(cx - d + a, cy - d),
+                                    ],
+                                    stroke,
+                                ); // ↑ up
+                                   // TR
+                                ui.painter().line_segment(
+                                    [
+                                        egui::pos2(cx + d - a, cy - d + a),
+                                        egui::pos2(cx + d, cy - d + a),
+                                    ],
+                                    stroke,
+                                ); // → right
+                                ui.painter().line_segment(
+                                    [
+                                        egui::pos2(cx + d - a, cy - d + a),
+                                        egui::pos2(cx + d - a, cy - d),
+                                    ],
+                                    stroke,
+                                ); // ↑ up
+                                   // BL
+                                ui.painter().line_segment(
+                                    [
+                                        egui::pos2(cx - d + a, cy + d - a),
+                                        egui::pos2(cx - d, cy + d - a),
+                                    ],
+                                    stroke,
+                                ); // ← left
+                                ui.painter().line_segment(
+                                    [
+                                        egui::pos2(cx - d + a, cy + d - a),
+                                        egui::pos2(cx - d + a, cy + d),
+                                    ],
+                                    stroke,
+                                ); // ↓ down
+                                   // BR
+                                ui.painter().line_segment(
+                                    [
+                                        egui::pos2(cx + d - a, cy + d - a),
+                                        egui::pos2(cx + d, cy + d - a),
+                                    ],
+                                    stroke,
+                                ); // → right
+                                ui.painter().line_segment(
+                                    [
+                                        egui::pos2(cx + d - a, cy + d - a),
+                                        egui::pos2(cx + d - a, cy + d),
+                                    ],
+                                    stroke,
+                                ); // ↓ down
+                            } else {
+                                // Expand icon: outer-facing brackets (vertex at corner, arms pointing in)
+                                // TL
+                                ui.painter().line_segment(
+                                    [egui::pos2(cx - d, cy - d), egui::pos2(cx - d + a, cy - d)],
+                                    stroke,
+                                ); // → right
+                                ui.painter().line_segment(
+                                    [egui::pos2(cx - d, cy - d), egui::pos2(cx - d, cy - d + a)],
+                                    stroke,
+                                ); // ↓ down
+                                   // TR
+                                ui.painter().line_segment(
+                                    [egui::pos2(cx + d, cy - d), egui::pos2(cx + d - a, cy - d)],
+                                    stroke,
+                                ); // ← left
+                                ui.painter().line_segment(
+                                    [egui::pos2(cx + d, cy - d), egui::pos2(cx + d, cy - d + a)],
+                                    stroke,
+                                ); // ↓ down
+                                   // BL
+                                ui.painter().line_segment(
+                                    [egui::pos2(cx - d, cy + d), egui::pos2(cx - d + a, cy + d)],
+                                    stroke,
+                                ); // → right
+                                ui.painter().line_segment(
+                                    [egui::pos2(cx - d, cy + d), egui::pos2(cx - d, cy + d - a)],
+                                    stroke,
+                                ); // ↑ up
+                                   // BR
+                                ui.painter().line_segment(
+                                    [egui::pos2(cx + d, cy + d), egui::pos2(cx + d - a, cy + d)],
+                                    stroke,
+                                ); // ← left
+                                ui.painter().line_segment(
+                                    [egui::pos2(cx + d, cy + d), egui::pos2(cx + d, cy + d - a)],
+                                    stroke,
+                                ); // ↑ up
+                            }
+                            if fullscreen_btn.clicked() {
+                                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(
+                                    !is_fullscreen,
+                                ));
+                            }
+                            let fs_tooltip = if is_fullscreen {
+                                t!("tooltip.fullscreen_exit", key = self.state.settings.keyboard_shortcuts.get(crate::config::ShortcutCommand::ToggleFullscreen).display_string())
+                            } else {
+                                t!("tooltip.fullscreen_enter", key = self.state.settings.keyboard_shortcuts.get(crate::config::ShortcutCommand::ToggleFullscreen).display_string())
+                            };
+                            let fs_label = fs_tooltip.to_string();
+                            crate::ui::a11y::name_widget(&fullscreen_btn, &fs_label, true);
+                            crate::ui::a11y::focus_ring(ui, &fullscreen_btn, 4);
+                            fullscreen_btn.on_hover_text(fs_label);
 
-                        ui.add_space(8.0);
+                            ui.add_space(8.0);
+                        }
 
                         // ΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉ
                         // Title Bar Controls (before window buttons, right-to-left)
@@ -559,7 +547,15 @@ impl FerriteApp {
                         if TitleBarButton::show(
                             ui,
                             ARROWS_IN,
-                            &format!("{} (F11)", zen_tooltip),
+                            &format!(
+                                "{} ({})",
+                                zen_tooltip,
+                                self.state
+                                    .settings
+                                    .keyboard_shortcuts
+                                    .get(crate::config::ShortcutCommand::ToggleZenMode)
+                                    .display_string()
+                            ),
                             zen_mode_active,
                             is_dark,
                         )
@@ -604,12 +600,6 @@ impl FerriteApp {
                 ui.add_space(2.0);
 
                 // Handle title bar actions (deferred to avoid borrow conflicts)
-                if title_bar_toggle_auto_save {
-                    if let Some(tab) = self.state.active_tab_mut() {
-                        tab.toggle_auto_save();
-                        debug!("Title bar: Toggle auto-save -> {}", tab.auto_save_enabled);
-                    }
-                }
                 if title_bar_toggle_zen {
                     self.state.toggle_zen_mode();
                     debug!("Title bar: Toggle Zen Mode");

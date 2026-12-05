@@ -765,7 +765,18 @@ impl FerriteApp {
             // `title()` carries a Phosphor private-use-area glyph, which would
             // render as tofu in the OS window chrome — use the icon-free label.
             let tab_title = tab.persisted_session_display_title();
-            format!("{} - {}", tab_title, APP_NAME)
+            // A Mac document window is titled by the document alone, with
+            // "Edited" while it has unsaved changes. The app name is already
+            // in the menu bar.
+            if title_bar::NATIVE_WINDOW_CONTROLS {
+                if tab.is_modified() && !tab.is_special() {
+                    format!("{} \u{2014} {}", tab_title, t!("title_bar.edited"))
+                } else {
+                    tab_title
+                }
+            } else {
+                format!("{} - {}", tab_title, APP_NAME)
+            }
         } else {
             APP_NAME.to_string()
         }
