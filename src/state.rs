@@ -4738,6 +4738,11 @@ impl AppState {
         self.settings_dirty = true;
     }
 
+    /// Whether settings have changed since they were last written.
+    pub fn settings_dirty(&self) -> bool {
+        self.settings_dirty
+    }
+
     /// Save settings to config file if modified.
     ///
     /// Returns `true` if settings were saved.

@@ -60,6 +60,9 @@ use std::collections::HashMap;
 
 /// Keyboard shortcut actions that need to be deferred.
 /// The main application struct that holds all state and implements eframe::App.
+/// Shortest gap between two writes of changed settings to disk.
+const SETTINGS_SAVE_INTERVAL: std::time::Duration = std::time::Duration::from_millis(500);
+
 pub struct FerriteApp {
     /// Central application state
     state: AppState,
@@ -145,6 +148,9 @@ pub struct FerriteApp {
     window_resize_state: WindowResizeState,
     /// Session save throttle for crash recovery persistence
     session_save_throttle: crate::config::SessionSaveThrottle,
+    /// When dirty settings were last written, so a slider drag writes the
+    /// config a few times rather than every frame.
+    settings_saved_at: std::time::Instant,
     /// Git auto-refresh manager for automatic status updates
     git_auto_refresh: GitAutoRefresh,
     /// Whether we're showing the crash recovery dialog
@@ -458,6 +464,7 @@ impl FerriteApp {
             lsp_idle_since: std::collections::HashMap::new(),
             window_resize_state: WindowResizeState::new(),
             session_save_throttle: SessionSaveThrottle::default(),
+            settings_saved_at: std::time::Instant::now(),
             git_auto_refresh: GitAutoRefresh::new(),
             show_recovery_dialog,
             pending_recovery,
@@ -834,6 +841,23 @@ impl FerriteApp {
                 debug!("Crash recovery snapshot saved");
             }
         }
+    }
+
+    /// Writes changed settings to the config file, at most every
+    /// [`SETTINGS_SAVE_INTERVAL`], so a change survives a crash or force quit.
+    /// Schedules a repaint so the last change of a burst is written even if
+    /// no further input arrives.
+    fn save_changed_settings(&mut self, ctx: &egui::Context) {
+        if self.should_exit || !self.state.settings_dirty() {
+            return;
+        }
+        let since = self.settings_saved_at.elapsed();
+        if since < SETTINGS_SAVE_INTERVAL {
+            ctx.request_repaint_after(SETTINGS_SAVE_INTERVAL - since);
+            return;
+        }
+        self.state.save_settings_if_dirty();
+        self.settings_saved_at = std::time::Instant::now();
     }
 
     /// Mark that session state has changed (for throttled saves).
@@ -2714,6 +2738,9 @@ impl eframe::App for FerriteApp {
 
         // Periodic session save for crash recovery
         self.update_session_recovery();
+
+        // Persist settings shortly after they change, not only at quit
+        self.save_changed_settings(ctx);
 
         // Sync productivity panel with current workspace
         let workspace_root = self.state.workspace_root().cloned();
