@@ -355,12 +355,14 @@ impl FerriteApp {
         let mut opts = self.state.settings.html_export_options.clone();
 
         egui::Window::new(t!("dialog.html_export.title").to_string())
+            .title_bar(false)
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .order(egui::Order::Foreground)
             .min_width(380.0)
             .show(ctx, |ui| {
+                export_dialog_title(ui, &t!("dialog.html_export.title"));
                 ui.label(t!("dialog.html_export.description").to_string());
                 ui.add_space(6.0);
 
@@ -388,10 +390,14 @@ impl FerriteApp {
                     t!("dialog.html_export.include_comments").to_string(),
                 );
 
-                ui.horizontal(|ui| {
-                    ui.label(t!("dialog.html_export.link_base").to_string());
-                    ui.text_edit_singleline(&mut opts.link_base_path);
-                });
+                ui.add_space(4.0);
+                ui.label(t!("dialog.html_export.link_base").to_string());
+                ui.add(
+                    egui::TextEdit::singleline(&mut opts.link_base_path)
+                        .hint_text(t!("dialog.html_export.link_base_hint"))
+                        .desired_width(f32::INFINITY),
+                );
+                ui.add_space(4.0);
 
                 ui.horizontal(|ui| {
                     ui.label(t!("dialog.html_export.theme").to_string());
@@ -423,18 +429,12 @@ impl FerriteApp {
 
                 ui.add_space(8.0);
                 ui.separator();
-                ui.horizontal(|ui| {
-                    if ui
-                        .button(t!("dialog.html_export.export").to_string())
-                        .clicked()
-                    {
-                        do_export = true;
-                        keep_open = false;
-                    }
-                    if ui.button(t!("dialog.confirm.cancel").to_string()).clicked() {
-                        keep_open = false;
-                    }
-                });
+                export_dialog_buttons(
+                    ui,
+                    &t!("dialog.html_export.export"),
+                    &mut do_export,
+                    &mut keep_open,
+                );
             });
 
         if opts.self_contained {
@@ -467,12 +467,14 @@ impl FerriteApp {
         let mut opts = self.state.settings.pdf_export_options.clone();
 
         egui::Window::new(t!("dialog.pdf_export.title").to_string())
+            .title_bar(false)
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .order(egui::Order::Foreground)
             .min_width(360.0)
             .show(ctx, |ui| {
+                export_dialog_title(ui, &t!("dialog.pdf_export.title"));
                 ui.label(t!("dialog.pdf_export.description").to_string());
                 ui.add_space(6.0);
 
@@ -562,18 +564,12 @@ impl FerriteApp {
 
                 ui.add_space(8.0);
                 ui.separator();
-                ui.horizontal(|ui| {
-                    if ui
-                        .button(t!("dialog.pdf_export.export").to_string())
-                        .clicked()
-                    {
-                        do_export = true;
-                        keep_open = false;
-                    }
-                    if ui.button(t!("dialog.confirm.cancel").to_string()).clicked() {
-                        keep_open = false;
-                    }
-                });
+                export_dialog_buttons(
+                    ui,
+                    &t!("dialog.pdf_export.export"),
+                    &mut do_export,
+                    &mut keep_open,
+                );
             });
 
         // Persist option changes whether or not the user clicks Export, so a
@@ -590,4 +586,42 @@ impl FerriteApp {
             self.handle_export_pdf(ctx);
         }
     }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Export dialog chrome
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Title row shared by the export dialogs, drawn in place of egui's window
+/// title bar, whose heading style was oversized for a small sheet.
+fn export_dialog_title(ui: &mut egui::Ui, title: &str) {
+    ui.add_space(2.0);
+    ui.label(egui::RichText::new(title).font(crate::fonts::chrome_bold_font(15.0)));
+    ui.add_space(2.0);
+}
+
+/// Cancel and Export, right-aligned with the default action last as on
+/// macOS. Return exports and Escape cancels.
+fn export_dialog_buttons(
+    ui: &mut egui::Ui,
+    export_label: &str,
+    do_export: &mut bool,
+    keep_open: &mut bool,
+) {
+    let (enter, escape) =
+        ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
+    // A bounded row: a bare right-to-left layout would claim all the height
+    // left in the window and stretch the dialog.
+    let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let label = egui::RichText::new(export_label).color(ui.visuals().strong_text_color());
+        let export = ui.add(egui::Button::new(label).fill(ui.visuals().selection.bg_fill));
+        if export.clicked() || enter {
+            *do_export = true;
+            *keep_open = false;
+        }
+        if ui.button(t!("dialog.confirm.cancel").to_string()).clicked() || escape {
+            *keep_open = false;
+        }
+    });
 }
