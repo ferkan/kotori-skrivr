@@ -152,6 +152,44 @@ fn scan_heading_prefix(s: &str) -> Option<(usize, u8)> {
     Some((marker_len, n as u8))
 }
 
+/// A glyph in a Normal line's block prefix that Live draws as a shape when
+/// the line is not revealed: the `[ ]` / `[x]` of a task item becomes a
+/// checkbox, each `>` of a quote prefix becomes a bar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PrefixGlyph {
+    /// Byte range of `[ ]`, `[x]` or `[X]`, and whether it is checked.
+    TaskBox { range: std::ops::Range<usize>, checked: bool },
+    /// Byte offset of one `>` in the quote prefix.
+    QuoteMarker { offset: usize },
+}
+
+/// The prefix glyphs of a line in `BlockContext::Normal`, in source byte
+/// order. Prefix text is never hidden, so these offsets are also offsets into
+/// the line's display string.
+pub fn prefix_glyphs(text: &str) -> Vec<PrefixGlyph> {
+    let bq_end = scan_blockquote_prefix(text);
+    let mut glyphs: Vec<PrefixGlyph> = text.as_bytes()[..bq_end]
+        .iter()
+        .enumerate()
+        .filter(|(_, b)| **b == b'>')
+        .map(|(offset, _)| PrefixGlyph::QuoteMarker { offset })
+        .collect();
+    let rest = &text[bq_end..];
+    if scan_heading_prefix(rest).is_none() {
+        if let Some(len) = scan_list_prefix(rest) {
+            let prefix = &rest.as_bytes()[..len];
+            if len >= 4 && prefix[len - 4] == b'[' && prefix[len - 2] == b']' {
+                let start = bq_end + len - 4;
+                glyphs.push(PrefixGlyph::TaskBox {
+                    range: start..start + 3,
+                    checked: prefix[len - 3] != b' ',
+                });
+            }
+        }
+    }
+    glyphs
+}
+
 /// Recognizes a list bullet ("- ", "* ", "+ ") or ordered marker ("1. ", "2) ").
 /// Whether `text` is a CommonMark thematic break: up to three leading
 /// spaces, then three or more of one of `-`, `*`, `_`, with only spaces or
@@ -583,6 +621,30 @@ fn inline_scan(text: &str, start: usize, end: usize, style: InlineStyle, spans: 
 
 #[cfg(test)]
 mod tests {
+    use super::PrefixGlyph;
+
+    #[test]
+    fn prefix_glyphs_find_task_boxes_and_quote_markers() {
+        assert_eq!(
+            super::prefix_glyphs("- [ ] todo"),
+            vec![PrefixGlyph::TaskBox { range: 2..5, checked: false }]
+        );
+        assert_eq!(
+            super::prefix_glyphs("> 1. [X] done"),
+            vec![
+                PrefixGlyph::QuoteMarker { offset: 0 },
+                PrefixGlyph::TaskBox { range: 5..8, checked: true },
+            ]
+        );
+        assert_eq!(
+            super::prefix_glyphs("> > deep"),
+            vec![PrefixGlyph::QuoteMarker { offset: 0 }, PrefixGlyph::QuoteMarker { offset: 2 }]
+        );
+        for plain in ["- item", "[ ] not a list", "# [ ] heading", "text > not a quote"] {
+            assert!(super::prefix_glyphs(plain).is_empty(), "{plain:?}");
+        }
+    }
+
     use super::*;
 
     fn assert_tiles(text: &str, spans: &[StyleSpan]) {
@@ -701,8 +763,9 @@ mod tests {
     #[test]
     fn blockquote_marker() {
         let spans = scan("> quoted text");
-        // Shown, muted: with no quote bar to stand in for it, a hidden ">"
-        // left nothing marking the line as a quote.
+        // A Text span, never hidden: on an unrevealed Live line the ">" is
+        // drawn transparent with a bar painted over it, so the column map
+        // stays the identity across the prefix.
         assert_eq!(spans[0].role, SpanRole::Text);
         assert!(spans[0].style.blockquote && spans[0].style.block_marker);
         assert_eq!(&"> quoted text"[spans[0].range.clone()], "> ");

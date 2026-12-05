@@ -262,6 +262,9 @@ pub struct FerriteEditor {
     /// recomputed once per frame (not per line) when live markdown mode is
     /// active — see [`Self::refresh_livemd_contexts`].
     pub(crate) livemd_contexts: Vec<super::livemd::BlockContext>,
+    /// Task boxes painted this frame on Live lines, with their line index,
+    /// so a click on one toggles it instead of placing the caret.
+    pub(crate) livemd_task_boxes: Vec<(usize, text_render::PaintedTaskBox)>,
 }
 
 impl Default for FerriteEditor {
@@ -342,6 +345,7 @@ impl FerriteEditor {
             live_markdown_enabled: false,
             livemd_source_view: false,
             livemd_contexts: Vec::new(),
+            livemd_task_boxes: Vec::new(),
         }
     }
 
@@ -418,6 +422,7 @@ impl FerriteEditor {
             live_markdown_enabled: false,
             livemd_source_view: false,
             livemd_contexts: Vec::new(),
+            livemd_task_boxes: Vec::new(),
         }
     }
 
@@ -1840,6 +1845,7 @@ impl FerriteEditor {
             (gutter_origin_x, gutter_width - 4.0)
         };
 
+        let mut painted_task_boxes = Vec::new();
         for (i, line_idx) in (start_line..end_line).enumerate() {
             let y = line_y_positions[i];
             let line_height = self.view.get_line_height(line_idx);
@@ -2025,6 +2031,15 @@ impl FerriteEditor {
                             ui.visuals().code_bg_color,
                         );
                     }
+                    painted_task_boxes.extend(self.paint_livemd_prefix_shapes(
+                        &painter,
+                        paint_pos,
+                        &galley,
+                        line_idx,
+                        display_content,
+                        livemd_data.as_ref().map(|(revealed, _, _)| *revealed),
+                        text_color,
+                    ));
                     painter.galley(paint_pos, galley, text_color);
                 } else {
                     // Apply horizontal scroll offset for non-wrapped mode
@@ -2072,6 +2087,15 @@ impl FerriteEditor {
                                 ui.visuals().code_bg_color,
                             );
                         }
+                        painted_task_boxes.extend(self.paint_livemd_prefix_shapes(
+                            &painter,
+                            paint_pos,
+                            &galley,
+                            line_idx,
+                            display_content,
+                            Some(*revealed),
+                            text_color,
+                        ));
                         painter.galley(paint_pos, galley, text_color);
                     } else if use_syntax {
                         // Syntax-highlighted non-wrapped galley
@@ -2157,6 +2181,7 @@ impl FerriteEditor {
                 gutter_rows.push((line_idx, y + top_offset, None));
             }
         }
+        self.livemd_task_boxes = painted_task_boxes;
 
         // Second pass: paint line numbers now that every visible line's
         // galley has been drawn and its real baseline recorded above. `y`
@@ -2526,7 +2551,7 @@ impl FerriteEditor {
             if let Some(pos) = response.interact_pointer_pos() {
                 // Check if click is in the fold indicator area (left side of gutter)
                 // Note: fold_indicator_area_end is already defined above
-                let mut handled_fold_click = false;
+                let mut handled_click = false;
 
                 if self.show_fold_indicators && pos.x < fold_indicator_area_end {
                     // Click is in the fold indicator area - check if there's a fold on this line
@@ -2543,12 +2568,31 @@ impl FerriteEditor {
                         let toggled = self.fold_state.toggle_at_line(clicked_line);
                         log::debug!("Fold toggled: line={}, result={}", clicked_line, toggled);
                         self.fold_toggle_line = Some(clicked_line);
-                        handled_fold_click = true;
+                        handled_click = true;
                     }
                 }
 
-                // Only handle cursor positioning if we didn't handle a fold toggle
-                if !handled_fold_click {
+                // A click on a Live task box toggles it and leaves the caret
+                // where it was, as clicking a checkbox does in Rendered.
+                if !handled_click {
+                    if let Some((line_idx, task_box)) = self
+                        .livemd_task_boxes
+                        .iter()
+                        .find(|(_, b)| b.rect.contains(pos))
+                        .copied()
+                    {
+                        // The block prefix is ASCII, so its byte offset is
+                        // also its char offset within the line.
+                        let mark = self.buffer.line_to_char(line_idx) + task_box.mark_byte;
+                        self.buffer.remove(mark, 1);
+                        self.buffer.insert(mark, if task_box.checked { " " } else { "x" });
+                        self.content_dirty = true;
+                        handled_click = true;
+                    }
+                }
+
+                // Only place the caret if the click was not a fold or task-box toggle
+                if !handled_click {
                     let clicked_cursor = self.pos_to_cursor(
                         pos,
                         rect,
@@ -3657,6 +3701,24 @@ impl FerriteEditor {
             em_box_px: crate::fonts::em_box_px(&top_offset_font, line_font_size),
         };
 
+        // Prefix glyphs Live paints as shapes (checkbox, quote bar). Their
+        // text stays in the display string, transparent, so the column map
+        // is unchanged; see `paint_livemd_prefix_glyphs`.
+        let shape_ranges: Vec<std::ops::Range<usize>> =
+            if !revealed && ctx == super::livemd::BlockContext::Normal {
+                super::livemd::scan::prefix_glyphs(source_line)
+                    .into_iter()
+                    .map(|glyph| match glyph {
+                        super::livemd::scan::PrefixGlyph::TaskBox { range, .. } => range,
+                        super::livemd::scan::PrefixGlyph::QuoteMarker { offset } => {
+                            offset..offset + 1
+                        }
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+
         let mut segments = Vec::with_capacity(spans.len());
         for span in &spans {
             let Some(text) = source_line.get(span.range.clone()) else {
@@ -3692,15 +3754,69 @@ impl FerriteEditor {
                         line_height_px,
                         in_fence,
                     );
-                    segments.push(super::line_cache::StyledSegment {
-                        text: text.to_string(),
-                        format,
-                    });
+                    // Cut the span at each shape glyph it holds; the glyph
+                    // pieces are drawn transparent.
+                    let mut cut = span.range.start;
+                    for shape in shape_ranges
+                        .iter()
+                        .filter(|r| r.start >= span.range.start && r.end <= span.range.end)
+                    {
+                        for (range, hidden) in [(cut..shape.start, false), (shape.clone(), true)] {
+                            if let Some(piece) = source_line.get(range).filter(|p| !p.is_empty()) {
+                                let mut format = format.clone();
+                                if hidden {
+                                    format.color = Color32::TRANSPARENT;
+                                }
+                                segments.push(super::line_cache::StyledSegment {
+                                    text: piece.to_string(),
+                                    format,
+                                });
+                            }
+                        }
+                        cut = shape.end;
+                    }
+                    if let Some(rest) = source_line.get(cut..span.range.end).filter(|p| !p.is_empty()) {
+                        segments.push(super::line_cache::StyledSegment {
+                            text: rest.to_string(),
+                            format,
+                        });
+                    }
                 }
             }
         }
 
         (revealed, segments, metrics)
+    }
+
+    /// Paints a Live line's checkbox and quote bars (see
+    /// `text_render::paint_livemd_prefix_glyphs`) when the line is not
+    /// revealed, and records its task boxes for click toggling. `revealed` is
+    /// `None` when the line is not a Live line.
+    #[allow(clippy::too_many_arguments)]
+    fn paint_livemd_prefix_shapes(
+        &self,
+        painter: &egui::Painter,
+        paint_pos: egui::Pos2,
+        galley: &egui::Galley,
+        line_idx: usize,
+        line: &str,
+        revealed: Option<bool>,
+        body_color: Color32,
+    ) -> Vec<(usize, text_render::PaintedTaskBox)> {
+        if revealed != Some(false)
+            || self.livemd_block_context_for(line_idx) != super::livemd::BlockContext::Normal
+        {
+            return Vec::new();
+        }
+        let glyphs = super::livemd::scan::prefix_glyphs(line);
+        if glyphs.is_empty() {
+            return Vec::new();
+        }
+        let ink = body_color.gamma_multiply(0.45);
+        text_render::paint_livemd_prefix_glyphs(painter, paint_pos, galley, line, &glyphs, ink)
+            .into_iter()
+            .map(|task_box| (line_idx, task_box))
+            .collect()
     }
 
     /// Blank space to render above a live-markdown line, in pixels.

@@ -27,6 +27,82 @@ pub fn render_line(
     galley
 }
 
+/// A task box painted on a Live line, kept for click hit-testing.
+#[derive(Debug, Clone, Copy)]
+pub struct PaintedTaskBox {
+    /// Screen rect of the painted box.
+    pub rect: Rect,
+    /// Byte offset of the box's mark character (` `, `x` or `X`) in the line.
+    pub mark_byte: usize,
+    /// Whether the box is checked.
+    pub checked: bool,
+}
+
+/// Paints Live's prefix shapes over their transparent glyphs (see
+/// `livemd_styled_segments`): a checkbox for a task box and a bar for each
+/// quote `>`. `line` is the source line; prefix glyph offsets are also offsets
+/// into the galley's text because prefix text is never hidden. Returns the
+/// painted task boxes so a click can toggle them.
+pub fn paint_livemd_prefix_glyphs(
+    painter: &egui::Painter,
+    origin: Pos2,
+    galley: &egui::Galley,
+    line: &str,
+    glyphs: &[crate::editor::ferrite::livemd::scan::PrefixGlyph],
+    ink: Color32,
+) -> Vec<PaintedTaskBox> {
+    use crate::editor::ferrite::livemd::scan::PrefixGlyph;
+    use egui::text::CCursor;
+
+    let char_at = |byte: usize| line.get(..byte).map_or(0, |s| s.chars().count());
+    let glyph_rect = |start: usize, end: usize| {
+        let a = galley.pos_from_cursor(CCursor::new(char_at(start)));
+        let b = galley.pos_from_cursor(CCursor::new(char_at(end)));
+        Rect::from_min_max(a.min, Pos2::new(b.min.x, a.max.y)).translate(origin.to_vec2())
+    };
+
+    let mut boxes = Vec::new();
+    for glyph in glyphs {
+        match glyph {
+            PrefixGlyph::QuoteMarker { offset } => {
+                // Just left of the `>`: a wrapped quote row starts at the
+                // text edge, so a bar centred on the `>` would cross it.
+                let r = glyph_rect(*offset, offset + 1);
+                let x = r.left() - 4.0;
+                painter.line_segment(
+                    [Pos2::new(x, origin.y), Pos2::new(x, origin.y + galley.size().y)],
+                    egui::Stroke::new(3.0, ink),
+                );
+            }
+            PrefixGlyph::TaskBox { range, checked } => {
+                let r = glyph_rect(range.start, range.end);
+                let side = (r.height() * 0.5).min(r.width()).max(8.0);
+                let rect = Rect::from_center_size(r.center(), egui::vec2(side, side));
+                let radius = egui::CornerRadius::same((side * 0.2) as u8);
+                if *checked {
+                    painter.rect_filled(rect, radius, ink);
+                    let tick = [
+                        Pos2::new(rect.left() + side * 0.24, rect.center().y),
+                        Pos2::new(rect.left() + side * 0.43, rect.bottom() - side * 0.27),
+                        Pos2::new(rect.right() - side * 0.22, rect.top() + side * 0.28),
+                    ];
+                    let stroke = egui::Stroke::new((side * 0.12).max(1.5), painter.ctx().global_style().visuals.extreme_bg_color);
+                    painter.line_segment([tick[0], tick[1]], stroke);
+                    painter.line_segment([tick[1], tick[2]], stroke);
+                } else {
+                    painter.rect_stroke(rect, radius, egui::Stroke::new(1.5, ink), egui::StrokeKind::Inside);
+                }
+                boxes.push(PaintedTaskBox {
+                    rect: rect.expand(4.0),
+                    mark_byte: range.start + 1,
+                    checked: *checked,
+                });
+            }
+        }
+    }
+    boxes
+}
+
 /// Paints inline-code background chips directly from a galley's glyph
 /// positions, in place of `TextFormat.background` (see
 /// `livemd::style::text_format_for` for why: that ties the box to the
