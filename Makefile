@@ -1,7 +1,7 @@
 # Kotori Skrivr Build Makefile
 # Simple build automation for local development
 
-.PHONY: build release run clean check fmt clippy test all install-macos
+.PHONY: build release run clean check fmt clippy test all install-macos app-macos
 
 # Default target
 all: check build
@@ -97,6 +97,11 @@ else
 	@echo "Installed Kotori Skrivr $$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' '/Applications/Kotori Skrivr.app/Contents/Info.plist')"
 endif
 
+# Build and install the .app, then delete target/ to reclaim the disk space.
+# The next cargo build or test starts cold. See scripts/build-macos-app.sh.
+app-macos:
+	scripts/build-macos-app.sh
+
 # Help
 help:
 	@echo "Kotori Skrivr Build Targets:"
@@ -113,3 +118,4 @@ help:
 	@echo "  make precommit  - Full pre-commit check"
 	@echo "  make size       - Show release binary size"
 	@echo "  make install-macos - Build the .app and install it to /Applications"
+	@echo "  make app-macos     - install-macos, then delete target/ to free space"
