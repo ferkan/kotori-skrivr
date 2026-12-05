@@ -187,7 +187,13 @@ number, task box) and blockquote `>` are `SpanRole::Text` with
 string can only be a selection of source bytes, so a hidden prefix cannot be
 replaced by a drawn bullet or quote bar; hiding them deleted the list numbers
 and left bullets and quotes unmarked (fixed 2026-12). Only inline markers
-(`**`, `` ` ``, `~~`, link syntax) and heading `#` are hidden.
+(`**`, `` ` ``, `~~`, link syntax), heading `#` and thematic breaks are hidden.
+
+**Thematic breaks** (`---`, `* * *`, `___`; `scan::is_thematic_break`) are one
+`Marker` span covering the line. Off the caret line the render loop paints a
+1 px rule across the text column in their place (the same pass that paints
+fence bands); on it the source shows dimmed. A setext `---` underline is
+treated as a rule because a line cannot see the one above it.
 
 **Out (deliberately, do not build these yet):** tables, images rendered inline,
 footnotes, math, wikilinks, embedded HTML. They need block-level layout that

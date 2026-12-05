@@ -1750,6 +1750,35 @@ impl FerriteEditor {
                 );
                 painter.rect_filled(band_rect, 0.0, code_bg);
             }
+
+            // Thematic breaks: their `---` is hidden off the caret line
+            // (`scan_line`), so draw the rule it stands for.
+            let rule_color = ui.visuals().widgets.noninteractive.bg_stroke.color;
+            for (i, line_idx) in (start_line..end_line).enumerate() {
+                if self.fold_state.is_line_hidden(line_idx)
+                    || self.livemd_line_revealed(line_idx)
+                    || !matches!(
+                        self.livemd_block_context_for(line_idx),
+                        super::livemd::BlockContext::Normal
+                    )
+                {
+                    continue;
+                }
+                let is_rule = self.buffer.get_line(line_idx).is_some_and(|line| {
+                    super::livemd::scan::is_thematic_break(line.trim_end_matches(['\r', '\n']))
+                });
+                if !is_rule {
+                    continue;
+                }
+                let space_above = self.view.get_line_space_above(line_idx);
+                let row_y = line_y_positions[i] - space_above;
+                let mid_y = (row_y + self.view.get_line_height(line_idx) / 2.0).round() + 0.5;
+                painter.hline(
+                    text_start_x..=text_start_x + effective_wrap_width,
+                    mid_y,
+                    egui::Stroke::new(1.0, rule_color),
+                );
+            }
         }
 
         // Active row tint: a subtle band behind the primary cursor's logical

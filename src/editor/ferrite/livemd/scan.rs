@@ -33,6 +33,16 @@ pub fn scan_line(text: &str, ctx: BlockContext) -> Vec<StyleSpan> {
         BlockContext::Normal => {}
     }
 
+    // A thematic break is all syntax: hidden off the caret line, where the
+    // render loop draws a rule in its place, and dimmed on it.
+    if is_thematic_break(text) {
+        return vec![StyleSpan {
+            range: 0..len,
+            style: InlineStyle::default(),
+            role: SpanRole::Marker,
+        }];
+    }
+
     let mut spans = Vec::new();
     let mut pos = 0usize;
 
@@ -143,6 +153,33 @@ fn scan_heading_prefix(s: &str) -> Option<(usize, u8)> {
 }
 
 /// Recognizes a list bullet ("- ", "* ", "+ ") or ordered marker ("1. ", "2) ").
+/// Whether `text` is a CommonMark thematic break: up to three leading
+/// spaces, then three or more of one of `-`, `*`, `_`, with only spaces or
+/// tabs between them (`---`, `* * *`, `___`). It wins over a list item.
+///
+/// A `---` under a paragraph line is a setext heading underline in
+/// CommonMark; the per-line model cannot see the line above, so it is
+/// treated as a rule here too.
+pub fn is_thematic_break(text: &str) -> bool {
+    let indent = text.bytes().take_while(|b| *b == b' ').count();
+    if indent > 3 {
+        return false;
+    }
+    let mut marker = None;
+    let mut count = 0;
+    for b in text[indent..].bytes() {
+        match b {
+            b' ' | b'\t' => {}
+            b'-' | b'*' | b'_' if marker.is_none_or(|m| m == b) => {
+                marker = Some(b);
+                count += 1;
+            }
+            _ => return false,
+        }
+    }
+    count >= 3
+}
+
 /// Recognizes a list item prefix: leading indent (spaces or tabs, for nested
 /// items), a bullet (`-`, `*`, `+`) or number (`1.`, `1)`) and its space, and
 /// a following task box (`[ ] `, `[x] `, `[X] `). Returns its byte length.
@@ -694,6 +731,19 @@ mod tests {
         assert_eq!(spans[0].role, SpanRole::Text);
         assert!(spans[0].style.block_marker);
         assert_eq!(&"1. first item"[spans[0].range.clone()], "1. ");
+    }
+
+    #[test]
+    fn thematic_breaks_are_one_hidden_marker() {
+        for line in ["---", "***", "___", "- - -", " * * * ", "-----"] {
+            let spans = scan(line);
+            assert_eq!(spans.len(), 1, "{line:?}");
+            assert_eq!(spans[0].role, SpanRole::Marker, "{line:?}");
+            assert_eq!(spans[0].range, 0..line.len(), "{line:?}");
+        }
+        for line in ["--", "-*-", "--- text", "    ---", "- item", "**bold**"] {
+            assert!(!is_thematic_break(line), "{line:?}");
+        }
     }
 
     #[test]
