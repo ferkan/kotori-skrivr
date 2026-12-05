@@ -3382,7 +3382,6 @@ fn render_blockquote_with_structural_keys(
 
 /// Collapse/expand chevrons for callout title rows (Unicode escapes avoid source encoding issues).
 const CALLOUT_ARROW_COLLAPSED: &str = "\u{25B6}"; // ▶
-const CALLOUT_ARROW_EXPANDED: &str = "\u{25BC}"; // ▼
 
 /// Paint the callout background wash and left accent bar.
 ///
@@ -3418,7 +3417,8 @@ fn paint_callout_chrome(
     painter.rect_filled(border_rect, 2.0, border_color);
 }
 
-/// Get the color scheme for a callout type.
+/// Get the color scheme for a callout type: GitHub's palette, since callouts
+/// use GitHub's syntax (Caution red, Important purple).
 /// Returns (border_color, background_color, icon_color) for both dark and light themes.
 fn callout_colors(callout_type: CalloutType, is_dark: bool) -> (Color32, Color32, Color32) {
     // Background uses from_rgba_unmultiplied for correct subtle tinting.
@@ -3472,30 +3472,30 @@ fn callout_colors(callout_type: CalloutType, is_dark: bool) -> (Color32, Color32
         CalloutType::Caution => {
             if is_dark {
                 (
-                    Color32::from_rgb(218, 190, 36),
-                    Color32::from_rgba_unmultiplied(218, 190, 36, 25),
-                    Color32::from_rgb(218, 190, 36),
+                    Color32::from_rgb(248, 81, 73),
+                    Color32::from_rgba_unmultiplied(248, 81, 73, 25),
+                    Color32::from_rgb(248, 81, 73),
                 )
             } else {
                 (
-                    Color32::from_rgb(155, 130, 10),
-                    Color32::from_rgba_unmultiplied(155, 130, 10, 20),
-                    Color32::from_rgb(155, 130, 10),
+                    Color32::from_rgb(209, 36, 47),
+                    Color32::from_rgba_unmultiplied(209, 36, 47, 20),
+                    Color32::from_rgb(209, 36, 47),
                 )
             }
         }
         CalloutType::Important => {
             if is_dark {
                 (
-                    Color32::from_rgb(219, 97, 109),
-                    Color32::from_rgba_unmultiplied(219, 97, 109, 25),
-                    Color32::from_rgb(219, 97, 109),
+                    Color32::from_rgb(171, 125, 248),
+                    Color32::from_rgba_unmultiplied(171, 125, 248, 25),
+                    Color32::from_rgb(171, 125, 248),
                 )
             } else {
                 (
-                    Color32::from_rgb(191, 57, 67),
-                    Color32::from_rgba_unmultiplied(191, 57, 67, 20),
-                    Color32::from_rgb(191, 57, 67),
+                    Color32::from_rgb(130, 80, 223),
+                    Color32::from_rgba_unmultiplied(130, 80, 223, 20),
+                    Color32::from_rgb(130, 80, 223),
                 )
             }
         }
@@ -3556,19 +3556,19 @@ fn render_callout_with_structural_keys(
                             ui.label(
                                 RichText::new(icon)
                                     .color(title_color)
-                                    .font(FontId::proportional(font_size)),
+                                    .font(crate::ui::phosphor_icons::phosphor_font(font_size)),
                             );
 
-                            let arrow = if is_collapsed {
-                                CALLOUT_ARROW_COLLAPSED
-                            } else {
-                                CALLOUT_ARROW_EXPANDED
-                            };
-                            ui.label(
-                                RichText::new(arrow)
-                                    .color(title_color)
-                                    .font(FontId::proportional(font_size * 0.7)),
-                            );
+                            // Only a folded callout shows its arrow, so an open
+                            // one reads as a note, not a control. The title
+                            // still folds it on click (pointer cursor on hover).
+                            if is_collapsed {
+                                ui.label(
+                                    RichText::new(CALLOUT_ARROW_COLLAPSED)
+                                        .color(title_color)
+                                        .font(FontId::proportional(font_size * 0.7)),
+                                );
+                            }
 
                             ui.label(
                                 RichText::new(title_text)
@@ -4886,19 +4886,19 @@ fn render_callout(
                             ui.label(
                                 RichText::new(icon)
                                     .color(title_color)
-                                    .font(FontId::proportional(font_size)),
+                                    .font(crate::ui::phosphor_icons::phosphor_font(font_size)),
                             );
 
-                            let arrow = if is_collapsed {
-                                CALLOUT_ARROW_COLLAPSED
-                            } else {
-                                CALLOUT_ARROW_EXPANDED
-                            };
-                            ui.label(
-                                RichText::new(arrow)
-                                    .color(title_color)
-                                    .font(FontId::proportional(font_size * 0.7)),
-                            );
+                            // Only a folded callout shows its arrow, so an open
+                            // one reads as a note, not a control. The title
+                            // still folds it on click (pointer cursor on hover).
+                            if is_collapsed {
+                                ui.label(
+                                    RichText::new(CALLOUT_ARROW_COLLAPSED)
+                                        .color(title_color)
+                                        .font(FontId::proportional(font_size * 0.7)),
+                                );
+                            }
 
                             ui.label(
                                 RichText::new(title_text)

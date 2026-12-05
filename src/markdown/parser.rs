@@ -172,14 +172,14 @@ impl CalloutType {
         }
     }
 
-    /// Get the icon character for this callout type.
+    /// The Phosphor glyph for this callout type; draw it with `phosphor_font`.
     pub fn icon(&self) -> &'static str {
         match self {
-            CalloutType::Note => "ℹ",
-            CalloutType::Tip => "💡",
-            CalloutType::Warning => "⚠",
-            CalloutType::Caution => "🔶",
-            CalloutType::Important => "❗",
+            CalloutType::Note => egui_phosphor::regular::INFO,
+            CalloutType::Tip => egui_phosphor::regular::LIGHTBULB,
+            CalloutType::Warning => egui_phosphor::regular::WARNING,
+            CalloutType::Caution => egui_phosphor::regular::WARNING_OCTAGON,
+            CalloutType::Important => egui_phosphor::regular::CHAT_CENTERED_TEXT,
         }
     }
 }
