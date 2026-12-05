@@ -373,7 +373,6 @@ impl FerriteApp {
                 );
 
                 // Render tabs
-                let is_dark = ui.visuals().dark_mode;
                 // These were hardcoded — a cool grey (220,220,230) hover and
                 // the raw `selection.bg_fill` block — in an app whose palette
                 // is warm paper. Both are theme tokens now.
@@ -543,11 +542,14 @@ impl FerriteApp {
                     );
                     crate::ui::a11y::focus_ring(ui, &close_response, 2);
 
-                    if *is_modified && !tab_response.hovered() && !close_response.hovered() {
+                    let tab_hovered = tab_response.hovered() || close_response.hovered();
+                    if *is_modified && !tab_hovered {
                         // Unsaved changes: a filled dot occupies the close slot
                         // until the tab is hovered, then it yields to the close X.
                         ui.painter().circle_filled(close_rect.center(), 3.5, title_color);
-                    } else {
+                    } else if tab_hovered {
+                        // As in Finder and Safari, the X appears on hover only,
+                        // so a row of tabs reads as names, not as buttons.
                         let close_color = if close_response.hovered() {
                             colors.ui.error
                         } else {
@@ -693,23 +695,9 @@ impl FerriteApp {
                     }
                 }
 
-                // Draw a visible separator line between tabs and editor
-                // Uses stronger contrast than default egui separator for accessibility
-                ui.add_space(2.0);
-                {
-                    let separator_color = if is_dark {
-                        egui::Color32::from_rgb(60, 60, 60)
-                    } else {
-                        egui::Color32::from_rgb(160, 160, 160) // ~3.2:1 contrast on white
-                    };
-                    let rect = ui.available_rect_before_wrap();
-                    let y = rect.min.y;
-                    ui.painter().line_segment(
-                        [egui::pos2(rect.min.x, y), egui::pos2(rect.max.x, y)],
-                        egui::Stroke::new(1.0, separator_color)
-                    );
-                }
-                ui.add_space(3.0);
+                // The shelf's own hairline (above) separates tabs from the
+                // editor; a second rule here drew a double line.
+                ui.add_space(5.0);
             } // End of tab bar (hidden in Zen Mode)
 
             // Check if active tab is a special tab (settings, about, etc.)
@@ -1049,7 +1037,14 @@ impl FerriteApp {
                                     .line_height(line_height)
                                     .font_family(font_family.clone())
                                     .word_wrap(word_wrap)
-                                    .show_line_numbers(show_line_numbers && !zen_mode) // Hide line numbers in Zen Mode
+                                    // Live is the prose surface: it reads as a page, so
+                                    // it never carries a code-editor gutter. Raw and
+                                    // Split keep the line-number setting.
+                                    .show_line_numbers(
+                                        show_line_numbers
+                                            && !zen_mode
+                                            && view_mode != ViewMode::LiveMarkdown,
+                                    )
                                     .show_fold_indicators(show_fold_indicators && !zen_mode) // Hide in Zen Mode
                                     .theme_colors(theme_colors.clone())
                                     .id(editor_widget_id)

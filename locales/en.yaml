@@ -65,6 +65,12 @@ format_toolbar:
 # Status bar
 status:
   line_col: "Ln %{line}, Col %{col}"
+  count_word: "1 word"
+  count_words: "%{count} words"
+  count_chars: "%{count} characters"
+  count_lines: "%{count} lines"
+  reading_time: "%{minutes} min read"
+  count_cycle_tooltip: "Click to cycle words, characters, lines and reading time"
   untitled: "Untitled"
   no_file: "No file open"
   vim_mode: "Vim editing mode (Esc = Normal, i = Insert)"

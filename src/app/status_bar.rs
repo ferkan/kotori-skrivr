@@ -9,7 +9,7 @@ use crate::markdown::{
     delimiter_display_name, delimiter_symbol, get_tabular_file_type, DELIMITERS,
 };
 use crate::theme::accent;
-use crate::ui::phosphor_icons::{phosphor_rich_text, CHECK, FILE_TEXT, FOLDER};
+use crate::ui::phosphor_icons::{phosphor_rich_text, CHECK, FILE_TEXT, FOLDER, QUESTION};
 use eframe::egui;
 use log::{debug, warn};
 use rust_i18n::t;
@@ -535,7 +535,7 @@ impl FerriteApp {
 
                 let right_response = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let help_response = ui
-                        .add(egui::Button::new("?"))
+                        .add(egui::Button::new(phosphor_rich_text(QUESTION, 14.0)).frame(false))
                         .on_hover_text(t!("tooltip.about_help", key = self.state.settings.keyboard_shortcuts.get(crate::config::ShortcutCommand::OpenAbout).display_string()).to_string());
                     if help_response.clicked() {
                         self.state.toggle_about();
@@ -805,54 +805,72 @@ impl FerriteApp {
                             }
                         }
 
-                        ui.separator();
+                        // Encoding display and picker. UTF-8 is the norm and
+                        // says nothing, so it only shows for other encodings.
+                        let is_utf8 = tab.current_encoding.eq_ignore_ascii_case("utf-8")
+                            || tab.current_encoding.eq_ignore_ascii_case("utf8");
+                        if !is_utf8 {
+                            ui.separator();
+                            let encoding_display = tab.encoding_display_name();
+                            let encoding_popup_id = ui.make_persistent_id("encoding_picker_popup");
+                            let encoding_button_response = ui.add(
+                                egui::Button::new(&encoding_display)
+                                    .frame(false)
+                                    .sense(egui::Sense::click()),
+                            );
 
-                        // Encoding display and picker
-                        let encoding_display = tab.encoding_display_name();
-                        let encoding_popup_id = ui.make_persistent_id("encoding_picker_popup");
-                        let encoding_button_response = ui.add(
-                            egui::Button::new(&encoding_display)
-                                .frame(false)
-                                .sense(egui::Sense::click()),
-                        );
-
-                        encoding_button_response.clone().on_hover_text(format!(
-                            "File encoding: {}\n{}Click to change",
-                            encoding_display,
-                            if tab.detected_encoding.is_some() {
-                                "Detected. "
-                            } else {
-                                "Default. "
-                            }
-                        ));
-
-                        // Encoding picker popup (egui 0.34 Popup API)
-                        egui::Popup::from_toggle_button_response(&encoding_button_response)
-                            .id(encoding_popup_id)
-                            .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
-                            .show(|ui| {
-                                ui.set_min_width(150.0);
-                                ui.label(
-                                    egui::RichText::new(t!("status.encoding_heading").to_string())
-                                        .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)),
-                                );
-                                ui.separator();
-
-                                // Show common encodings
-                                for &enc in crate::state::Tab::COMMON_ENCODINGS {
-                                    let selected = tab.current_encoding.eq_ignore_ascii_case(enc);
-                                    let label = enc.to_uppercase();
-                                    if ui.selectable_label(selected, label).clicked() {
-                                        pending_encoding_change = Some(enc);
-                                    }
+                            encoding_button_response.clone().on_hover_text(format!(
+                                "File encoding: {}\n{}Click to change",
+                                encoding_display,
+                                if tab.detected_encoding.is_some() {
+                                    "Detected. "
+                                } else {
+                                    "Default. "
                                 }
-                            });
+                            ));
+
+                            // Encoding picker popup (egui 0.34 Popup API)
+                            egui::Popup::from_toggle_button_response(&encoding_button_response)
+                                .id(encoding_popup_id)
+                                .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
+                                .show(|ui| {
+                                    ui.set_min_width(150.0);
+                                    ui.label(
+                                        egui::RichText::new(t!("status.encoding_heading").to_string())
+                                            .font(crate::fonts::chrome_bold_font(crate::theme::typescale::chrome::BODY)),
+                                    );
+                                    ui.separator();
+
+                                    // Show common encodings
+                                    for &enc in crate::state::Tab::COMMON_ENCODINGS {
+                                        let selected = tab.current_encoding.eq_ignore_ascii_case(enc);
+                                        let label = enc.to_uppercase();
+                                        if ui.selectable_label(selected, label).clicked() {
+                                            pending_encoding_change = Some(enc);
+                                        }
+                                    }
+                                });
+                        }
 
                         ui.separator();
 
-                        // Text statistics (cached via content_version)
+                        // One count at a time; a click cycles through them.
                         if let Some(stats) = cached_stats {
-                            ui.label(stats.format_compact());
+                            let mode_id = egui::Id::new("status_count_mode");
+                            let mode: u8 = ui.data_mut(|d| d.get_persisted(mode_id)).unwrap_or(0);
+                            let text = match mode {
+                                1 => t!("status.count_chars", count = stats.characters),
+                                2 => t!("status.count_lines", count = stats.lines),
+                                3 => t!("status.reading_time", minutes = stats.reading_minutes()),
+                                _ if stats.words == 1 => t!("status.count_word"),
+                                _ => t!("status.count_words", count = stats.words),
+                            };
+                            let response = ui
+                                .add(egui::Button::new(text.to_string()).frame(false))
+                                .on_hover_text(t!("status.count_cycle_tooltip").to_string());
+                            if response.clicked() {
+                                ui.data_mut(|d| d.insert_persisted(mode_id, (mode + 1) % 4));
+                            }
                         }
                     }
                 }).response;

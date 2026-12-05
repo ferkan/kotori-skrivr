@@ -117,14 +117,9 @@ impl TextStats {
         stats
     }
 
-    /// Format the statistics for display in the status bar.
-    ///
-    /// Returns a compact string like "150 words | 892 chars | 25 lines"
-    pub fn format_compact(&self) -> String {
-        format!(
-            "{} words | {} chars | {} lines",
-            self.words, self.characters, self.lines
-        )
+    /// Minutes to read the text at 230 words a minute, rounded up, at least 1.
+    pub fn reading_minutes(&self) -> usize {
+        self.words.div_ceil(230).max(1)
     }
 }
 
@@ -443,6 +438,15 @@ impl DocumentStats {
 mod tests {
     use super::*;
 
+    /// Reading time rounds up and never shows zero minutes.
+    #[test]
+    fn test_reading_minutes() {
+        let at = |words| TextStats { words, ..Default::default() }.reading_minutes();
+        assert_eq!(at(0), 1);
+        assert_eq!(at(230), 1);
+        assert_eq!(at(231), 2);
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     // TextStats Tests
     // ─────────────────────────────────────────────────────────────────────────
@@ -533,17 +537,6 @@ mod tests {
         assert_eq!(stats.words, 3);
     }
 
-    #[test]
-    fn test_stats_format_compact() {
-        let stats = TextStats {
-            words: 150,
-            characters: 892,
-            characters_no_spaces: 743,
-            lines: 25,
-            paragraphs: 5,
-        };
-        assert_eq!(stats.format_compact(), "150 words | 892 chars | 25 lines");
-    }
 
     // ─────────────────────────────────────────────────────────────────────────
     // Default and Clone Tests
