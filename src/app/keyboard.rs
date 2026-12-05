@@ -58,6 +58,8 @@ impl FerriteApp {
             }
             check_shortcut!(ShortcutCommand::GoToLine, KeyboardAction::GoToLine);
             check_shortcut!(ShortcutCommand::QuickOpen, KeyboardAction::QuickOpen);
+            check_shortcut!(ShortcutCommand::CloseWorkspace, KeyboardAction::CloseWorkspace);
+            check_shortcut!(ShortcutCommand::OpenWorkspace, KeyboardAction::OpenWorkspace);
 
             // View
             check_shortcut!(
@@ -280,6 +282,12 @@ impl FerriteApp {
             }
             KeyboardAction::QuickOpen => {
                 self.handle_quick_open();
+            }
+            KeyboardAction::OpenWorkspace => {
+                self.handle_open_workspace();
+            }
+            KeyboardAction::CloseWorkspace => {
+                self.handle_close_workspace();
             }
             KeyboardAction::SearchInFiles => {
                 self.handle_search_in_files();

@@ -11,6 +11,10 @@ use crate::markdown::MarkdownFormatCommand;
 /// afterwards to avoid borrow conflicts.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum KeyboardAction {
+    /// Open a folder as the workspace
+    OpenWorkspace,
+    /// Close the open workspace folder
+    CloseWorkspace,
     /// Save current file (Ctrl+S)
     Save,
     /// Save As dialog (Ctrl+Shift+S)

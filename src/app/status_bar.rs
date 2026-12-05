@@ -57,10 +57,15 @@ impl FerriteApp {
 
                     // Left side: File path (clickable for recent files popup)
                     let path_display = if let Some(tab) = self.state.active_tab() {
-                        tab.path
-                            .as_ref()
-                            .map(|p| p.display().to_string())
-                            .unwrap_or_else(|| t!("status.untitled").to_string())
+                        if tab.is_special() {
+                            // Settings / Welcome: not an untitled document.
+                            String::new()
+                        } else {
+                            tab.path
+                                .as_ref()
+                                .map(|p| p.display().to_string())
+                                .unwrap_or_else(|| t!("status.untitled").to_string())
+                        }
                     } else {
                         t!("status.no_file").to_string()
                     };
@@ -570,7 +575,9 @@ impl FerriteApp {
                         .on_hover_text(t!("status.vim_mode").to_string());
                     }
 
-                    if let Some(tab) = self.state.active_tab() {
+                    // Document details only for documents: Settings and
+                    // Welcome have no caret, counts or encoding.
+                    if let Some(tab) = self.state.active_tab().filter(|t| !t.is_special()) {
                         ui.separator();
 
                         // Cursor position

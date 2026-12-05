@@ -980,8 +980,13 @@ impl ShortcutCommand {
             ShortcutCommand::New => KeyBinding::new(M::ctrl(), N),
             ShortcutCommand::NewTab => KeyBinding::new(M::ctrl(), T),
             ShortcutCommand::CloseTab => KeyBinding::new(M::ctrl(), W),
-            ShortcutCommand::OpenWorkspace => KeyBinding::new(M::none(), F12),
-            ShortcutCommand::CloseWorkspace => KeyBinding::new(M::none(), F12),
+            // Both used to default to bare F12, which nothing dispatched and
+            // which a Mac keyboard sends as volume up.
+            ShortcutCommand::OpenWorkspace => KeyBinding::new(M::ctrl_alt(), O),
+            ShortcutCommand::CloseWorkspace => KeyBinding::new(
+                KeyModifiers { ctrl: true, shift: true, alt: true, raw_ctrl: false },
+                O,
+            ),
             // Navigation
             ShortcutCommand::NextTab => KeyBinding::new(M::ctrl(), Tab),
             ShortcutCommand::PrevTab => KeyBinding::new(M::ctrl_shift(), Tab),
@@ -4753,9 +4758,6 @@ mod tests {
             let mut seen: Vec<(KeyBinding, ShortcutCommand)> = Vec::new();
             for &cmd in ShortcutCommand::all() {
                 let b = cmd.default_binding_for(macos);
-                if !b.has_modifiers() {
-                    continue;
-                }
                 if let Some((_, prev)) = seen.iter().find(|(s, _)| *s == b) {
                     panic!("macos={macos}: {prev:?} and {cmd:?} both default to {}", b.display_string());
                 }
