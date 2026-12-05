@@ -46,10 +46,7 @@ fn view_mode_description(mode: &ViewMode) -> String {
         ViewMode::Raw => t!("view_mode.raw_desc").to_string(),
         ViewMode::Rendered => t!("view_mode.rendered_desc").to_string(),
         ViewMode::Split => t!("view_mode.split_desc").to_string(),
-        // No localization key yet for this new mode; fall back to the
-        // built-in English description rather than adding i18n assets,
-        // which is out of scope for this change.
-        ViewMode::LiveMarkdown => mode.description().to_string(),
+        ViewMode::LiveMarkdown => t!("view_mode.live_desc").to_string(),
     }
 }
 
@@ -254,144 +251,155 @@ impl SettingsPanel {
         let available = ui.available_size();
         let sidebar_width = 160.0;
 
-        ui.horizontal(|ui| {
-            // Left side: Section tabs
-            ui.vertical(|ui| {
-                ui.set_min_width(sidebar_width);
-                ui.set_max_width(sidebar_width);
-                ui.set_min_height(available.y - 50.0);
+        // A full-height row: `ui.horizontal` would size the row to its
+        // tallest child, and the content's scroll area takes that height,
+        // which left the panel ending ~30 pt above the status bar with the
+        // last setting cut mid-glyph.
+        ui.allocate_ui_with_layout(
+            available,
+            egui::Layout::left_to_right(egui::Align::Min),
+            |ui| {
+                // Left side: Section tabs
+                ui.vertical(|ui| {
+                    ui.set_min_width(sidebar_width);
+                    ui.set_max_width(sidebar_width);
+                    ui.set_min_height(available.y);
 
-                ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    // Heading and category buttons share one left inset so they
-                    // cannot drift apart; the heading previously sat flush
-                    // against the panel edge.
-                    ui.add_space(layout::SIDEBAR_PADDING_X);
-                    ui.label(phosphor_rich_text(GEAR, chrome::SECTION));
-                    ui.label(
-                        RichText::new(t!("settings.title"))
-                            .font(crate::fonts::chrome_bold_font(chrome::TITLE)),
-                    );
-                });
-                ui.add_space(14.0);
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        // Heading and category buttons share one left inset so they
+                        // cannot drift apart; the heading previously sat flush
+                        // against the panel edge.
+                        ui.add_space(layout::SIDEBAR_PADDING_X);
+                        ui.label(phosphor_rich_text(GEAR, chrome::SECTION));
+                        ui.label(
+                            RichText::new(t!("settings.title"))
+                                .font(crate::fonts::chrome_bold_font(chrome::TITLE)),
+                        );
+                    });
+                    ui.add_space(14.0);
 
-                for section in [
-                    SettingsSection::Appearance,
-                    SettingsSection::Editor,
-                    SettingsSection::Files,
-                    SettingsSection::Keyboard,
-                    SettingsSection::Terminal,
-                    SettingsSection::About,
-                ] {
-                    let selected = self.active_section == section;
-                    let text = format!("{} {}", section.icon(), section.label());
+                    for section in [
+                        SettingsSection::Appearance,
+                        SettingsSection::Editor,
+                        SettingsSection::Files,
+                        SettingsSection::Keyboard,
+                        SettingsSection::Terminal,
+                        SettingsSection::About,
+                    ] {
+                        let selected = self.active_section == section;
+                        let text = format!("{} {}", section.icon(), section.label());
 
-                    // Left-align the label. egui centres a button's atoms in an
-                    // enlarged rect, which left the category names floating in
-                    // the middle of the column. `right_text("")` appends a
-                    // growing spacer on the right, pushing the label left —
-                    // the mechanism `left_text`/`right_text` are built on.
-                    //
-                    // Rows are inset from both column edges so a selected
-                    // row's fill doesn't run into the window edge; the
-                    // padding shrinks by the same amount, keeping the label
-                    // on the heading's text column.
-                    let btn = ui
+                        // Left-align the label. egui centres a button's atoms in an
+                        // enlarged rect, which left the category names floating in
+                        // the middle of the column. `right_text("")` appends a
+                        // growing spacer on the right, pushing the label left —
+                        // the mechanism `left_text`/`right_text` are built on.
+                        //
+                        // Rows are inset from both column edges so a selected
+                        // row's fill doesn't run into the window edge; the
+                        // padding shrinks by the same amount, keeping the label
+                        // on the heading's text column.
+                        let btn = ui
+                            .horizontal(|ui| {
+                                ui.add_space(layout::SIDEBAR_ROW_INSET);
+                                ui.spacing_mut().button_padding = egui::vec2(
+                                    layout::SIDEBAR_PADDING_X - layout::SIDEBAR_ROW_INSET,
+                                    7.0,
+                                );
+                                ui.add_sized(
+                                    [sidebar_width - 2.0 * layout::SIDEBAR_ROW_INSET, 34.0],
+                                    egui::Button::selectable(
+                                        selected,
+                                        RichText::new(text).size(chrome::BODY),
+                                    )
+                                    .right_text(""),
+                                )
+                            })
+                            .inner;
+
+                        if btn.clicked() {
+                            self.active_section = section;
+                            if section != SettingsSection::Keyboard {
+                                self.key_capture = None;
+                                self.conflict_warning = None;
+                            }
+                        }
+                    }
+
+                    // Reset button at the bottom of sidebar
+                    ui.add_space(16.0);
+                    ui.separator();
+                    ui.add_space(8.0);
+                    let reset = ui
                         .horizontal(|ui| {
                             ui.add_space(layout::SIDEBAR_ROW_INSET);
-                            ui.spacing_mut().button_padding = egui::vec2(
-                                layout::SIDEBAR_PADDING_X - layout::SIDEBAR_ROW_INSET,
-                                7.0,
-                            );
                             ui.add_sized(
-                                [sidebar_width - 2.0 * layout::SIDEBAR_ROW_INSET, 34.0],
-                                egui::Button::selectable(
-                                    selected,
-                                    RichText::new(text).size(chrome::BODY),
-                                )
-                                .right_text(""),
+                                [sidebar_width - 2.0 * layout::SIDEBAR_ROW_INSET, 28.0],
+                                egui::Button::new(format!(
+                                    "{} {}",
+                                    ARROWS_COUNTER_CLOCKWISE,
+                                    t!("settings.reset_all")
+                                )),
                             )
                         })
                         .inner;
-
-                    if btn.clicked() {
-                        self.active_section = section;
-                        if section != SettingsSection::Keyboard {
-                            self.key_capture = None;
-                            self.conflict_warning = None;
-                        }
+                    if reset.on_hover_text(t!("settings.reset_tooltip")).clicked() {
+                        output.reset_requested = true;
                     }
-                }
+                });
 
-                // Reset button at the bottom of sidebar
-                ui.add_space(16.0);
                 ui.separator();
-                ui.add_space(8.0);
-                let reset = ui
-                    .horizontal(|ui| {
-                        ui.add_space(layout::SIDEBAR_ROW_INSET);
-                        ui.add_sized(
-                            [sidebar_width - 2.0 * layout::SIDEBAR_ROW_INSET, 28.0],
-                            egui::Button::new(format!(
-                                "{} {}",
-                                ARROWS_COUNTER_CLOCKWISE,
-                                t!("settings.reset_all")
-                            )),
-                        )
-                    })
-                    .inner;
-                if reset.on_hover_text(t!("settings.reset_tooltip")).clicked() {
-                    output.reset_requested = true;
-                }
-            });
 
-            ui.separator();
+                // Right side: Section content (fills remaining space)
+                ui.vertical(|ui| {
+                    let content_width = (available.x - sidebar_width - 24.0).max(300.0);
+                    ui.set_min_width(content_width);
 
-            // Right side: Section content (fills remaining space)
-            ui.vertical(|ui| {
-                let content_width = (available.x - sidebar_width - 24.0).max(300.0);
-                ui.set_min_width(content_width);
+                    egui::ScrollArea::vertical()
+                        .id_salt(format!("settings_inline_scroll_{:?}", self.active_section))
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.set_min_width(content_width - 16.0);
+                            ui.add_space(8.0);
 
-                egui::ScrollArea::vertical()
-                    .id_salt(format!("settings_inline_scroll_{:?}", self.active_section))
-                    .show(ui, |ui| {
-                        ui.set_min_width(content_width - 16.0);
-                        ui.add_space(8.0);
-
-                        match self.active_section {
-                            SettingsSection::Appearance => {
-                                if self.show_appearance_section(ui, settings, is_dark) {
-                                    output.changed = true;
+                            match self.active_section {
+                                SettingsSection::Appearance => {
+                                    if self.show_appearance_section(ui, settings, is_dark) {
+                                        output.changed = true;
+                                    }
+                                }
+                                SettingsSection::Editor => {
+                                    if self.show_editor_section(ui, settings, workspace_root) {
+                                        output.changed = true;
+                                    }
+                                }
+                                SettingsSection::Files => {
+                                    if self.show_files_section(ui, settings) {
+                                        output.changed = true;
+                                    }
+                                }
+                                SettingsSection::Keyboard => {
+                                    if self.show_keyboard_section(ui, settings) {
+                                        output.changed = true;
+                                    }
+                                }
+                                SettingsSection::Terminal => {
+                                    if self.show_terminal_section(ui, settings) {
+                                        output.changed = true;
+                                    }
+                                }
+                                SettingsSection::About => {
+                                    let ctx = ui.ctx().clone();
+                                    self.show_about_section(ui, &ctx);
                                 }
                             }
-                            SettingsSection::Editor => {
-                                if self.show_editor_section(ui, settings, workspace_root) {
-                                    output.changed = true;
-                                }
-                            }
-                            SettingsSection::Files => {
-                                if self.show_files_section(ui, settings) {
-                                    output.changed = true;
-                                }
-                            }
-                            SettingsSection::Keyboard => {
-                                if self.show_keyboard_section(ui, settings) {
-                                    output.changed = true;
-                                }
-                            }
-                            SettingsSection::Terminal => {
-                                if self.show_terminal_section(ui, settings) {
-                                    output.changed = true;
-                                }
-                            }
-                            SettingsSection::About => {
-                                let ctx = ui.ctx().clone();
-                                self.show_about_section(ui, &ctx);
-                            }
-                        }
-                    });
-            });
-        });
+                            // Breathing room below the last setting.
+                            ui.add_space(24.0);
+                        });
+                });
+            },
+        );
 
         output
     }

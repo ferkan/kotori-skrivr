@@ -344,8 +344,11 @@ impl FormatToolbar {
             action = Some(RibbonAction::FindReplace);
         }
 
-        // ── Markdown formatting half (markdown files only) ──────────────
-        if file_type.is_markdown() {
+        // ── Markdown formatting half (markdown documents only) ──────────
+        // Hidden, not just dimmed, on Settings/Welcome/image tabs: there is
+        // nothing to format, and a disabled glyph reads too close to a
+        // resting one to say so.
+        if has_editor && file_type.is_markdown() {
             button_ui.add_space(GROUP_GAP);
 
             let is_bold = formatting_state.map(|s| s.is_bold).unwrap_or(false);

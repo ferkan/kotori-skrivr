@@ -1914,10 +1914,12 @@ impl ViewMode {
     /// Get a description of the view mode.
     pub fn description(&self) -> &'static str {
         match self {
-            ViewMode::Raw => "Plain markdown text editing",
-            ViewMode::Rendered => "WYSIWYG rendered editing",
-            ViewMode::Split => "Raw editor + rendered preview side by side",
-            ViewMode::LiveMarkdown => "Live inline styled markdown (Typora-style)",
+            ViewMode::Raw => "The Markdown source, with its syntax visible",
+            ViewMode::Rendered => "The formatted document; click a block to edit it",
+            ViewMode::Split => "Source on the left, formatted preview on the right",
+            ViewMode::LiveMarkdown => {
+                "Formatted as you type; syntax shows on the line you are editing"
+            }
         }
     }
 }

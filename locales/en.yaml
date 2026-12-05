@@ -38,9 +38,10 @@ view_mode:
   label_rendered: "Rendered"
   label_split: "Split"
   label_live: "Live"
-  raw_desc: "Plain markdown text editing"
-  rendered_desc: "WYSIWYG rendered editing"
-  split_desc: "Raw editor + rendered preview side by side"
+  raw_desc: "The Markdown source, with its syntax visible"
+  rendered_desc: "The formatted document; click a block to edit it"
+  split_desc: "Source on the left, formatted preview on the right"
+  live_desc: "Formatted as you type; syntax shows on the line you are editing"
   unavailable_reason: "not available for this file type"
 
 # Bottom markdown format toolbar (Raw / Split raw pane)
@@ -301,7 +302,7 @@ settings:
     files_count: "%{count} files"
   appearance:
     title: "Appearance"
-    accent_color: "Kotori Skrivr accent"
+    accent_color: "Kotori Skrivr Accent"
     accent_color_hint: "Rendered headings (H1–H6), selection tint, tabs, and highlighted controls. Hyperlinks stay standard blue."
     accent_reset: "Reset color"
     language: "Language"
@@ -953,7 +954,7 @@ welcome:
     command_palette: "Command Palette"
   label:
     theme: "Theme"
-    accent_color: "Kotori Skrivr accent"
+    accent_color: "Kotori Skrivr Accent"
     language: "Language"
   line_width_hint: "Limits how wide text lines can grow. Set a value for centered text in Zen Mode (%{key})."
   show_on_empty_launch: "Show welcome on empty launch"
