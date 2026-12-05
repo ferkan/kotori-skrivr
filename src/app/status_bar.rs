@@ -63,7 +63,7 @@ impl FerriteApp {
                         } else {
                             tab.path
                                 .as_ref()
-                                .map(|p| p.display().to_string())
+                                .map(|p| home_relative(p))
                                 .unwrap_or_else(|| t!("status.untitled").to_string())
                         }
                     } else {
@@ -507,7 +507,9 @@ impl FerriteApp {
                         );
                     }
 
-                    ui.separator();
+                    if !path_display.is_empty() {
+                        ui.separator();
+                    }
 
                     // Center: Toast message (temporary notifications) - shown inline, not expanding
                     if let Some(toast) = &self.state.ui.toast_message {
@@ -880,5 +882,14 @@ impl FerriteApp {
         }
 
         (toggle_rainbow_columns, pending_encoding_change)
+    }
+}
+
+/// Shows a path with the home folder abbreviated to `~`, as Finder and the
+/// shell do, so the status bar spends its width on the part that differs.
+fn home_relative(path: &std::path::Path) -> String {
+    match dirs::home_dir().and_then(|home| path.strip_prefix(home).ok().map(|rest| rest.to_path_buf())) {
+        Some(rest) => format!("~/{}", rest.display()),
+        None => path.display().to_string(),
     }
 }

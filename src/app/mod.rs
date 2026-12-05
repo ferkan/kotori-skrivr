@@ -1537,7 +1537,11 @@ impl FerriteApp {
                 .active_tab()
                 .map(|t| t.file_type())
                 .unwrap_or_default();
-            let has_editor = self.state.active_tab().is_some();
+            // Settings, welcome and image tabs have no text to format.
+            let has_editor = self
+                .state
+                .active_tab()
+                .is_some_and(|tab| !tab.is_special() && !tab.is_image_viewer());
             let is_workspace_mode = self.state.is_workspace_mode();
             let pipeline_enabled = self.state.settings.pipeline_enabled;
             let view_mode = self

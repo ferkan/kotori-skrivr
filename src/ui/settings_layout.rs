@@ -46,6 +46,9 @@ pub const SECTION_SPACING_ABOVE: f32 = 18.0;
 /// two cannot drift out of alignment.
 pub const SIDEBAR_PADDING_X: f32 = 12.0;
 
+/// Gap between the settings sidebar's column edges and its row buttons.
+pub const SIDEBAR_ROW_INSET: f32 = 6.0;
+
 /// Fixed width for a settings row's label column.
 ///
 /// Without this, each control starts immediately after its own label and a

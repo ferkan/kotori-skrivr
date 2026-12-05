@@ -291,12 +291,20 @@ impl SettingsPanel {
                     // the middle of the column. `right_text("")` appends a
                     // growing spacer on the right, pushing the label left —
                     // the mechanism `left_text`/`right_text` are built on.
+                    //
+                    // Rows are inset from both column edges so a selected
+                    // row's fill doesn't run into the window edge; the
+                    // padding shrinks by the same amount, keeping the label
+                    // on the heading's text column.
                     let btn = ui
-                        .scope(|ui| {
-                            ui.spacing_mut().button_padding =
-                                egui::vec2(layout::SIDEBAR_PADDING_X, 7.0);
+                        .horizontal(|ui| {
+                            ui.add_space(layout::SIDEBAR_ROW_INSET);
+                            ui.spacing_mut().button_padding = egui::vec2(
+                                layout::SIDEBAR_PADDING_X - layout::SIDEBAR_ROW_INSET,
+                                7.0,
+                            );
                             ui.add_sized(
-                                [sidebar_width - layout::SIDEBAR_PADDING_X, 34.0],
+                                [sidebar_width - 2.0 * layout::SIDEBAR_ROW_INSET, 34.0],
                                 egui::Button::selectable(
                                     selected,
                                     RichText::new(text).size(chrome::BODY),
@@ -319,18 +327,20 @@ impl SettingsPanel {
                 ui.add_space(16.0);
                 ui.separator();
                 ui.add_space(8.0);
-                if ui
-                    .add_sized(
-                        [sidebar_width - 16.0, 28.0],
-                        egui::Button::new(format!(
-                            "{} {}",
-                            ARROWS_COUNTER_CLOCKWISE,
-                            t!("settings.reset_all")
-                        )),
-                    )
-                    .on_hover_text(t!("settings.reset_tooltip"))
-                    .clicked()
-                {
+                let reset = ui
+                    .horizontal(|ui| {
+                        ui.add_space(layout::SIDEBAR_ROW_INSET);
+                        ui.add_sized(
+                            [sidebar_width - 2.0 * layout::SIDEBAR_ROW_INSET, 28.0],
+                            egui::Button::new(format!(
+                                "{} {}",
+                                ARROWS_COUNTER_CLOCKWISE,
+                                t!("settings.reset_all")
+                            )),
+                        )
+                    })
+                    .inner;
+                if reset.on_hover_text(t!("settings.reset_tooltip")).clicked() {
                     output.reset_requested = true;
                 }
             });
@@ -915,7 +925,9 @@ impl SettingsPanel {
                 settings.accent_color[1],
                 settings.accent_color[2],
             );
-            if ui.color_edit_button_srgba(&mut c).changed() {
+            let swatch = ui.color_edit_button_srgba(&mut c);
+            outline_swatch(ui, &swatch);
+            if swatch.changed() {
                 settings.accent_color = [c.r(), c.g(), c.b()];
                 changed = true;
             }
@@ -2435,6 +2447,18 @@ impl SettingsPanel {
 
         changed
     }
+}
+
+/// Draws a hairline edge around a colour swatch so a dark colour on a dark
+/// panel (or a light one on a light panel) still reads as a control.
+fn outline_swatch(ui: &egui::Ui, swatch: &egui::Response) {
+    let edge = ui.visuals().text_color().gamma_multiply(0.3);
+    ui.painter().rect_stroke(
+        swatch.rect,
+        ui.visuals().widgets.inactive.corner_radius,
+        egui::Stroke::new(1.0, edge),
+        egui::StrokeKind::Inside,
+    );
 }
 
 #[cfg(test)]
