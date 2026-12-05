@@ -582,9 +582,14 @@ impl FerriteApp {
                     if let Some(tab) = self.state.active_tab().filter(|t| !t.is_special()) {
                         ui.separator();
 
-                        // Cursor position
-                        let (line, col) = tab.cursor_position;
-                        ui.label(format!("Ln {}, Col {}", line + 1, col + 1));
+                        // Cursor position. Rendered has no caret, so a
+                        // fixed "Ln 1, Col 1" there would be misleading.
+                        if tab.view_mode != ViewMode::Rendered {
+                            let (line, col) = tab.cursor_position;
+                            ui.label(
+                                t!("status.line_col", line = line + 1, col = col + 1).to_string(),
+                            );
+                        }
 
                         // Delimiter picker for CSV/TSV files in rendered or split mode
                         if tab.view_mode == ViewMode::Rendered || tab.view_mode == ViewMode::Split {

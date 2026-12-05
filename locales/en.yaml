@@ -64,6 +64,7 @@ format_toolbar:
 
 # Status bar
 status:
+  line_col: "Ln %{line}, Col %{col}"
   untitled: "Untitled"
   no_file: "No file open"
   vim_mode: "Vim editing mode (Esc = Normal, i = Insert)"

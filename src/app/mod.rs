@@ -1735,7 +1735,9 @@ impl FerriteApp {
 
         // Side panel toggle strip (shown when outline panel is closed, hidden in Zen Mode)
         let blocks_resize_clicks = self.window_resize_state.blocks_widget_clicks();
-        if !self.state.settings.outline_enabled && !zen_mode
+        // Not on Settings/Welcome either: the panel describes a document.
+        let on_document = self.state.active_tab().is_some_and(|t| !t.is_special());
+        if !self.state.settings.outline_enabled && !zen_mode && on_document
             && crate::ui::side_panel_toggle_strip(ui, &theme_colors, blocks_resize_clicks) {
                 self.state.settings.outline_enabled = true;
                 self.state.mark_settings_dirty();
