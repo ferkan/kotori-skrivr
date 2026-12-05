@@ -560,6 +560,11 @@ pub fn extract_outline(text: &str) -> DocumentOutline {
         &mut table_start_offset,
     );
 
+    // A blockquote or table is pushed when it ends, which can be after a
+    // later block began (a quote stays open across blank lines), so restore
+    // document order. Depth and collapse logic read items in this order.
+    items.sort_by_key(|item| item.line);
+
     // Count only headings for heading_count
     let heading_count = items.iter().filter(|i| i.is_heading()).count();
 
@@ -960,6 +965,17 @@ mod tests {
 
     /// A code block sits inside the section it appears in. It must not
     /// parent the headings after it, and collapsing its section hides it.
+    #[test]
+    fn content_items_are_in_document_order() {
+        let text = "# A\n\n> quote\n\n```\ncode\n```\n\n| a |\n|---|\n| 1 |\n";
+        let outline = extract_outline(text);
+        let lines: Vec<usize> = outline.items.iter().map(|i| i.line).collect();
+        let mut sorted = lines.clone();
+        sorted.sort();
+        assert_eq!(lines, sorted, "{:?}", outline.items.iter().map(|i| &i.title).collect::<Vec<_>>());
+        assert_eq!(outline.items.len(), 4);
+    }
+
     #[test]
     fn content_blocks_nest_under_their_section() {
         let mut outline = extract_outline("# Top\n\n```sh\nls\n```\n\n## Next\n");
