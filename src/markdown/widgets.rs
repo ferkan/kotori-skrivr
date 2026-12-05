@@ -5263,28 +5263,19 @@ impl<'a> MermaidBlock<'a> {
         }
 
         // Styling based on dark mode
+        // Same surface as a fenced code block (`EditableCodeBlock`): a
+        // diagram is another kind of fenced block, not a separate widget
+        // family with its own blue palette.
         let bg_color = if self.dark_mode {
-            egui::Color32::from_rgb(35, 45, 55)
+            egui::Color32::from_rgb(35, 39, 46)
         } else {
-            egui::Color32::from_rgb(240, 245, 250)
+            egui::Color32::from_rgb(233, 236, 239)
         };
 
         let border_color = if self.dark_mode {
-            egui::Color32::from_rgb(60, 100, 140)
+            egui::Color32::from_rgb(55, 60, 68)
         } else {
-            egui::Color32::from_rgb(150, 180, 210)
-        };
-
-        let header_bg = if self.dark_mode {
-            egui::Color32::from_rgb(45, 60, 75)
-        } else {
-            egui::Color32::from_rgb(220, 235, 250)
-        };
-
-        let text_color = if self.dark_mode {
-            egui::Color32::from_rgb(200, 210, 220)
-        } else {
-            egui::Color32::from_rgb(40, 50, 60)
+            egui::Color32::from_rgb(195, 202, 210)
         };
 
         let muted_color = if self.dark_mode {
@@ -5302,45 +5293,31 @@ impl<'a> MermaidBlock<'a> {
         // Main frame
         let frame = egui::Frame::new()
             .fill(bg_color)
-            .stroke(egui::Stroke::new(1.5, border_color))
+            .stroke(egui::Stroke::new(1.0, border_color))
             .corner_radius(egui::CornerRadius::same(6))
             .inner_margin(egui::Margin::same(0));
 
         frame.show(ui, |ui| {
             ui.vertical(|ui| {
                 // Header with diagram type indicator
-                let header_frame = egui::Frame::new()
-                    .fill(header_bg)
-                    .corner_radius(egui::CornerRadius {
-                        nw: 6,
-                        ne: 6,
-                        sw: 0,
-                        se: 0,
-                    })
-                    .inner_margin(egui::Margin::symmetric(12, 8));
+                let caption = crate::theme::typescale::chrome::SMALL;
+                let header_frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 8));
 
-                header_frame.show(ui, |ui| {
+                let header = header_frame.show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        // Diagram type icon and name
+                        // Diagram type icon and name, as a caption like a
+                        // code block's language label.
                         ui.label(
-                            phosphor_rich_text(self.data.diagram_type.icon(), self.font_size + 2.0),
+                            phosphor_rich_text(self.data.diagram_type.icon(), caption)
+                                .color(muted_color),
                         );
                         ui.label(
                             RichText::new(self.data.diagram_type.display_name())
-                                .color(accent_color)
-                                .strong()
-                                .size(self.font_size),
+                                .color(muted_color)
+                                .size(caption),
                         );
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            // Mermaid badge
-                            ui.label(
-                                RichText::new(t!("mermaid.badge").to_string())
-                                    .color(muted_color)
-                                    .italics()
-                                    .size(self.font_size - 2.0),
-                            );
-
                             // Toggle source view button
                             let source_toggle = ui.horizontal(|ui| {
                                 ui.label(
@@ -5350,15 +5327,15 @@ impl<'a> MermaidBlock<'a> {
                                         } else {
                                             CARET_RIGHT
                                         },
-                                        self.font_size - 2.0,
+                                        caption,
                                     )
-                                    .color(text_color),
+                                    .color(muted_color),
                                 );
                                 ui.add(
                                     egui::Button::new(
-                                        RichText::new("Source")
-                                            .color(text_color)
-                                            .size(self.font_size - 2.0),
+                                        RichText::new(t!("mermaid.source_toggle").to_string())
+                                            .color(muted_color)
+                                            .size(caption),
                                     )
                                     .frame(false),
                                 )
@@ -5369,6 +5346,13 @@ impl<'a> MermaidBlock<'a> {
                         });
                     });
                 });
+                // Hairline under the header, as in a code block.
+                let header_rect = header.response.rect;
+                ui.painter().hline(
+                    header_rect.x_range().shrink(12.0),
+                    header_rect.bottom(),
+                    egui::Stroke::new(1.0, border_color),
+                );
 
                 // Content area - show rendered diagram or source
                 // Wrap in horizontal scroll area to handle wide diagrams without

@@ -880,6 +880,7 @@ tab:
 # Mermaid diagrams
 mermaid:
   badge: "mermaid"
+  source_toggle: "Source"
   empty: "(empty diagram)"
   rendering_error: "Rendering error: %{error}"
   warning_line: "Line %{line}:"
