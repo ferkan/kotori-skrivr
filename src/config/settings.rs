@@ -2293,8 +2293,8 @@ pub struct Settings {
     /// Whether synchronized scrolling between Raw and Rendered views is enabled
     pub sync_scroll_enabled: bool,
     /// Whether the file and formatting toolbar under the title bar is shown.
-    /// Every action on it is also in the menus and the command palette.
-    #[serde(default = "default_true")]
+    /// Off by default: every action on it is also in the menus and the
+    /// command palette.
     pub show_toolbar: bool,
     /// When true, split-view sync follows scroll in both panes; when false, raw → rendered only.
     #[serde(default = "default_true")]
@@ -2649,7 +2649,7 @@ pub struct Settings {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Current on-disk config schema version.
-pub const CURRENT_CONFIG_VERSION: u32 = 3;
+pub const CURRENT_CONFIG_VERSION: u32 = 4;
 
 /// Accent shipped before the warm palette — a cool blue tuned for dark chrome.
 const LEGACY_ACCENT_RGB: [u8; 3] = [100, 180, 255];
@@ -2700,6 +2700,12 @@ impl Settings {
         // old default.
         if self.config_version < 3 {
             self.auto_save_enabled_default = true;
+        }
+
+        // v3 → v4: the toolbar is hidden by default. Configs written before
+        // the setting existed, or while it defaulted to shown, hold `true`.
+        if self.config_version < 4 {
+            self.show_toolbar = false;
         }
 
         self.config_version = CURRENT_CONFIG_VERSION;
@@ -2765,7 +2771,7 @@ impl Default for Settings {
             outline_width: 300.0,
 
             sync_scroll_enabled: true,
-            show_toolbar: true,
+            show_toolbar: false,
             sync_scroll_bidirectional: true,
 
             // Export Settings
@@ -4070,6 +4076,22 @@ mod tests {
     }
 
     /// Crash backups default to on, once, for configs saved before v3.
+    /// A config from before the toolbar was hidden by default loses it once;
+    /// showing it again afterwards sticks.
+    #[test]
+    fn test_migrate_hides_toolbar_once() {
+        let mut s = Settings {
+            config_version: 3,
+            show_toolbar: true,
+            ..Settings::default()
+        };
+        assert!(s.migrate());
+        assert!(!s.show_toolbar);
+        s.show_toolbar = true;
+        assert!(!s.migrate());
+        assert!(s.show_toolbar);
+    }
+
     #[test]
     fn test_migrate_turns_auto_save_backup_on() {
         let mut s = Settings {
