@@ -111,6 +111,74 @@ pub(crate) fn handle_key_press(
     }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Platform navigation conventions
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// How far a horizontal arrow (or a deletion key) reaches with the held
+/// modifiers. macOS: Option moves by word, Cmd to the line edge. Elsewhere
+/// Ctrl moves by word (Home/End reach the line edge).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reach {
+    Char,
+    Word,
+    LineEdge,
+}
+
+fn horizontal_reach(modifiers: &Modifiers, macos: bool) -> Reach {
+    if macos {
+        if modifiers.mac_cmd || modifiers.command {
+            Reach::LineEdge
+        } else if modifiers.alt {
+            Reach::Word
+        } else {
+            Reach::Char
+        }
+    } else if modifiers.ctrl || modifiers.command {
+        Reach::Word
+    } else {
+        Reach::Char
+    }
+}
+
+/// Whether a vertical arrow jumps to the document edge (Cmd+Up/Down on macOS).
+fn vertical_reaches_document_edge(modifiers: &Modifiers, macos: bool) -> bool {
+    macos && (modifiers.mac_cmd || modifiers.command)
+}
+
+/// Moves `cursor` left or right by `reach`.
+fn move_horizontal(buffer: &TextBuffer, cursor: &mut Cursor, right: bool, reach: Reach) {
+    match (reach, right) {
+        (Reach::LineEdge, false) => cursor.column = 0,
+        (Reach::LineEdge, true) => cursor.column = InputHandler::line_length(buffer, cursor.line),
+        (_, false) => move_cursor_left(buffer, cursor, reach == Reach::Word),
+        (_, true) => move_cursor_right(buffer, cursor, reach == Reach::Word),
+    }
+}
+
+/// Deletes from the caret to where `reach` lands (backward or forward).
+/// Returns `true` if anything was removed.
+fn delete_by_reach(buffer: &mut TextBuffer, cursor: &mut Cursor, forward: bool, reach: Reach) -> bool {
+    if reach == Reach::Char {
+        return if forward {
+            delete_forward(buffer, cursor)
+        } else {
+            delete_backward(buffer, cursor)
+        };
+    }
+    let mut other = *cursor;
+    move_horizontal(buffer, &mut other, forward, reach);
+    let (start, end) = if forward { (*cursor, other) } else { (other, *cursor) };
+    let start_pos = InputHandler::cursor_to_char_pos(buffer, &start);
+    let end_pos = InputHandler::cursor_to_char_pos(buffer, &end);
+    if end_pos <= start_pos {
+        return false;
+    }
+    buffer.remove(start_pos, end_pos - start_pos);
+    *cursor = start;
+    true
+}
+
 /// Handles a key press event with selection support.
 pub(crate) fn handle_key_press_with_selection(
     key: Key,
@@ -121,6 +189,8 @@ pub(crate) fn handle_key_press_with_selection(
 ) -> InputResult {
     let shift = modifiers.shift;
     let ctrl_or_cmd = modifiers.ctrl || modifiers.command;
+    let macos = cfg!(target_os = "macos");
+    let reach = horizontal_reach(modifiers, macos);
 
     match key {
         // Enter key - insert newline (delete selection first)
@@ -152,7 +222,7 @@ pub(crate) fn handle_key_press_with_selection(
                 InputResult::TextChanged
             } else {
                 let mut cursor = selection.head;
-                if delete_backward(buffer, &mut cursor) {
+                if delete_by_reach(buffer, &mut cursor, false, reach) {
                     *selection = Selection::collapsed(cursor);
                     InputResult::TextChanged
                 } else {
@@ -173,7 +243,7 @@ pub(crate) fn handle_key_press_with_selection(
                 InputResult::TextChanged
             } else {
                 let mut cursor = selection.head;
-                if delete_forward(buffer, &mut cursor) {
+                if delete_by_reach(buffer, &mut cursor, true, reach) {
                     *selection = Selection::collapsed(cursor);
                     InputResult::TextChanged
                 } else {
@@ -185,7 +255,7 @@ pub(crate) fn handle_key_press_with_selection(
         // Arrow keys - cursor movement with optional selection extension
         Key::ArrowLeft => {
             let mut new_cursor = selection.head;
-            move_cursor_left(buffer, &mut new_cursor, ctrl_or_cmd);
+            move_horizontal(buffer, &mut new_cursor, false, reach);
 
             if shift {
                 // Extend selection
@@ -200,7 +270,7 @@ pub(crate) fn handle_key_press_with_selection(
         }
         Key::ArrowRight => {
             let mut new_cursor = selection.head;
-            move_cursor_right(buffer, &mut new_cursor, ctrl_or_cmd);
+            move_horizontal(buffer, &mut new_cursor, true, reach);
 
             if shift {
                 // Extend selection
@@ -215,7 +285,9 @@ pub(crate) fn handle_key_press_with_selection(
         }
         Key::ArrowUp => {
             let mut new_cursor = selection.head;
-            if view.is_wrap_enabled() {
+            if vertical_reaches_document_edge(modifiers, macos) {
+                new_cursor = Cursor::new(0, 0);
+            } else if view.is_wrap_enabled() {
                 move_cursor_up_visual(buffer, &mut new_cursor, view);
             } else {
                 move_cursor_up(buffer, &mut new_cursor);
@@ -230,7 +302,10 @@ pub(crate) fn handle_key_press_with_selection(
         }
         Key::ArrowDown => {
             let mut new_cursor = selection.head;
-            if view.is_wrap_enabled() {
+            if vertical_reaches_document_edge(modifiers, macos) {
+                let last_line = buffer.line_count().saturating_sub(1);
+                new_cursor = Cursor::new(last_line, InputHandler::line_length(buffer, last_line));
+            } else if view.is_wrap_enabled() {
                 move_cursor_down_visual(buffer, &mut new_cursor, view);
             } else {
                 move_cursor_down(buffer, &mut new_cursor);
@@ -645,6 +720,42 @@ fn page_down(buffer: &TextBuffer, cursor: &mut Cursor, view: &mut ViewState) {
 
 #[cfg(test)]
 mod tests {
+    use super::{delete_by_reach, horizontal_reach, move_horizontal, Reach};
+
+    fn mods(alt: bool, ctrl: bool, cmd: bool) -> Modifiers {
+        Modifiers { alt, ctrl, shift: false, mac_cmd: cmd, command: cmd || ctrl }
+    }
+
+    /// macOS: Cmd reaches the line edge and Option a word; elsewhere Ctrl
+    /// reaches a word. Option alone off macOS stays a character move.
+    #[test]
+    fn arrow_reach_follows_platform_conventions() {
+        assert_eq!(horizontal_reach(&mods(false, false, true), true), Reach::LineEdge);
+        assert_eq!(horizontal_reach(&mods(true, false, false), true), Reach::Word);
+        assert_eq!(horizontal_reach(&mods(false, false, false), true), Reach::Char);
+        assert_eq!(horizontal_reach(&mods(false, true, false), false), Reach::Word);
+        assert_eq!(horizontal_reach(&mods(true, false, false), false), Reach::Char);
+    }
+
+    #[test]
+    fn line_edge_moves_and_deletes_to_the_edge() {
+        let mut buffer = TextBuffer::from_string("one two three\nnext");
+        let mut cursor = Cursor::new(0, 4);
+        move_horizontal(&buffer, &mut cursor, true, Reach::LineEdge);
+        assert_eq!(cursor, Cursor::new(0, 13));
+        move_horizontal(&buffer, &mut cursor, false, Reach::LineEdge);
+        assert_eq!(cursor, Cursor::new(0, 0));
+
+        let mut cursor = Cursor::new(0, 7);
+        assert!(delete_by_reach(&mut buffer, &mut cursor, false, Reach::LineEdge));
+        assert_eq!(buffer.to_string(), " three\nnext");
+        assert_eq!(cursor, Cursor::new(0, 0));
+
+        let mut cursor = Cursor::new(0, 6);
+        assert!(delete_by_reach(&mut buffer, &mut cursor, false, Reach::Word));
+        assert_eq!(buffer.to_string(), " \nnext");
+    }
+
     use super::*;
 
     fn create_test_buffer(content: &str) -> TextBuffer {

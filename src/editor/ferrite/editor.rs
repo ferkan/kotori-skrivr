@@ -3013,7 +3013,10 @@ impl FerriteEditor {
                             | egui::Key::Tab
                     );
 
-                    if is_text_modifying && !modifiers.ctrl && !modifiers.command {
+                    // Option+Delete (delete a word on macOS) on a single
+                    // caret goes to the selection handler, which knows reach.
+                    let word_delete = modifiers.alt && !self.has_multiple_cursors();
+                    if is_text_modifying && !modifiers.ctrl && !modifiers.command && !word_delete {
                         match key {
                             egui::Key::Tab => {
                                 // Insert tab character (TODO: respect use_spaces and tab_size settings)
