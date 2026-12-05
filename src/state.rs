@@ -4358,7 +4358,7 @@ impl AppState {
                 // Set up confirmation dialog
                 self.ui.show_confirm_dialog = true;
                 self.ui.confirm_dialog_message =
-                    format!("'{}' has unsaved changes. Close anyway?", tab.title());
+                    t!("dialog.unsaved_changes.close_question", name = tab.title()).to_string();
                 self.ui.pending_action = Some(PendingAction::CloseTab(index));
                 return false;
             }
@@ -5674,7 +5674,7 @@ impl AppState {
     pub fn request_exit(&mut self) -> bool {
         if self.has_unsaved_changes() {
             self.ui.show_confirm_dialog = true;
-            self.ui.confirm_dialog_message = "You have unsaved changes. Exit anyway?".to_string();
+            self.ui.confirm_dialog_message = t!("dialog.unsaved_changes.quit_question").to_string();
             self.ui.pending_action = Some(PendingAction::Exit);
             false
         } else {

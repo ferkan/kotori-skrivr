@@ -17,7 +17,76 @@ use log::debug;
 use rust_i18n::t;
 use std::time::Duration;
 
+/// What the user picked in the unsaved-changes dialog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UnsavedChoice {
+    Save,
+    DontSave,
+    Cancel,
+}
+
 impl FerriteApp {
+    /// Draws the unsaved-changes dialog in the macOS shape: a modal with
+    /// the question in bold, one line on the consequence, "Don't Save" apart
+    /// on the left, and Cancel beside a filled Save on the right. Enter saves;
+    /// Escape or a click outside cancels.
+    fn show_unsaved_changes_dialog(&self, ctx: &egui::Context) -> Option<UnsavedChoice> {
+        let accent = self.state.settings.ferrite_accent_rgb();
+        let mut choice = None;
+        let modal = egui::Modal::new(egui::Id::new("unsaved_changes_dialog"))
+            .frame(egui::Frame::popup(&ctx.global_style()).inner_margin(20.0))
+            .show(ctx, |ui| {
+                ui.set_width(380.0);
+                ui.label(
+                    egui::RichText::new(&self.state.ui.confirm_dialog_message)
+                        .font(crate::fonts::chrome_bold_font(15.0)),
+                );
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new(t!("dialog.unsaved_changes.detail").to_string()).weak());
+                ui.add_space(20.0);
+                let size = egui::vec2(92.0, 28.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add(
+                            egui::Button::new(t!("dialog.unsaved_changes.dont_save").to_string())
+                                .min_size(size),
+                        )
+                        .clicked()
+                    {
+                        choice = Some(UnsavedChoice::DontSave);
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let save = egui::Button::new(
+                            egui::RichText::new(t!("dialog.unsaved_changes.save").to_string())
+                                .color(crate::theme::accent::on_accent(accent)),
+                        )
+                        .fill(accent)
+                        .min_size(size);
+                        if ui.add(save).clicked() {
+                            choice = Some(UnsavedChoice::Save);
+                        }
+                        if ui
+                            .add(
+                                egui::Button::new(t!("dialog.confirm.cancel").to_string())
+                                    .min_size(size),
+                            )
+                            .clicked()
+                        {
+                            choice = Some(UnsavedChoice::Cancel);
+                        }
+                    });
+                });
+            });
+        if choice.is_none() {
+            if modal.should_close() {
+                choice = Some(UnsavedChoice::Cancel);
+            } else if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+                choice = Some(UnsavedChoice::Save);
+            }
+        }
+        choice
+    }
+
     /// Render dialog windows.
     pub(crate) fn render_dialogs(&mut self, ctx: &egui::Context) {
         if let Some(pending) = take_pending_code_execution_consent(ctx) {
@@ -28,101 +97,79 @@ impl FerriteApp {
 
         // Confirmation dialog for unsaved changes
         if self.state.ui.show_confirm_dialog {
-            egui::Window::new(t!("dialog.unsaved_changes.title").to_string())
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-                .order(egui::Order::Foreground)
-                .show(ctx, |ui| {
-                    ui.label(&self.state.ui.confirm_dialog_message);
-                    ui.separator();
-                    ui.horizontal(|ui| {
-                        // Check if this is a tab close action (vs exit)
-                        let is_tab_close = matches!(
-                            self.state.ui.pending_action,
-                            Some(PendingAction::CloseTab(_))
-                        );
-                        let is_exit = self.state.ui.pending_action == Some(PendingAction::Exit);
+            let is_tab_close = matches!(
+                self.state.ui.pending_action,
+                Some(PendingAction::CloseTab(_))
+            );
+            let is_exit = self.state.ui.pending_action == Some(PendingAction::Exit);
 
-                        // Collect tab IDs for cleanup before the action mutates state
-                        let tab_ids_to_cleanup: Vec<usize> = match self.state.ui.pending_action {
-                            Some(PendingAction::CloseTab(index)) => self
+            // Collect tab IDs for cleanup before the action mutates state
+            let tab_ids_to_cleanup: Vec<usize> = match self.state.ui.pending_action {
+                Some(PendingAction::CloseTab(index)) => self
+                    .state
+                    .tabs()
+                    .get(index)
+                    .map(|t| vec![t.id])
+                    .unwrap_or_default(),
+                Some(PendingAction::CloseAllTabs) => {
+                    self.state.tabs().iter().map(|t| t.id).collect()
+                }
+                _ => Vec::new(),
+            };
+
+            match self.show_unsaved_changes_dialog(ctx) {
+                Some(UnsavedChoice::Save) => {
+                    if is_tab_close {
+                        // Save the tab first
+                        if let Some(PendingAction::CloseTab(index)) =
+                            self.state.ui.pending_action
+                        {
+                            // Switch to that tab to save it
+                            self.state.set_active_tab(index);
+                        }
+                        self.handle_save_file();
+                        // If save succeeded (tab is no longer modified), close it
+                        if let Some(PendingAction::CloseTab(index)) =
+                            self.state.ui.pending_action
+                        {
+                            if !self
                                 .state
-                                .tabs()
-                                .get(index)
-                                .map(|t| vec![t.id])
-                                .unwrap_or_default(),
-                            Some(PendingAction::CloseAllTabs) => {
-                                self.state.tabs().iter().map(|t| t.id).collect()
-                            }
-                            _ => Vec::new(),
-                        };
-
-                        // "Save" button - save then proceed with action
-                        if ui
-                            .button(t!("dialog.unsaved_changes.save").to_string())
-                            .clicked()
-                        {
-                            if is_tab_close {
-                                // Save the tab first
-                                if let Some(PendingAction::CloseTab(index)) =
-                                    self.state.ui.pending_action
-                                {
-                                    // Switch to that tab to save it
-                                    self.state.set_active_tab(index);
+                                .tab(index)
+                                .map(|t| t.is_modified())
+                                .unwrap_or(true)
+                            {
+                                self.state.handle_confirmed_action();
+                                for id in &tab_ids_to_cleanup {
+                                    self.cleanup_tab_state(*id, Some(ctx));
                                 }
-                                self.handle_save_file();
-                                // If save succeeded (tab is no longer modified), close it
-                                if let Some(PendingAction::CloseTab(index)) =
-                                    self.state.ui.pending_action
-                                {
-                                    if !self
-                                        .state
-                                        .tab(index)
-                                        .map(|t| t.is_modified())
-                                        .unwrap_or(true)
-                                    {
-                                        self.state.handle_confirmed_action();
-                                        for id in &tab_ids_to_cleanup {
-                                            self.cleanup_tab_state(*id, Some(ui.ctx()));
-                                        }
-                                    } else {
-                                        // Save was cancelled or failed, cancel the close
-                                        self.state.cancel_pending_action();
-                                    }
-                                }
-                            } else if is_exit {
-                                // Save all modified tabs before exit
-                                self.handle_save_file();
-                                if !self.state.has_unsaved_changes() {
-                                    self.state.handle_confirmed_action();
-                                    self.should_exit = true;
-                                }
+                            } else {
+                                // Save was cancelled or failed, cancel the close
+                                self.state.cancel_pending_action();
                             }
                         }
-
-                        // "Discard" button - proceed without saving
-                        if ui
-                            .button(t!("dialog.unsaved_changes.dont_save").to_string())
-                            .clicked()
-                        {
+                    } else if is_exit {
+                        // Save all modified tabs before exit
+                        self.handle_save_file();
+                        if !self.state.has_unsaved_changes() {
                             self.state.handle_confirmed_action();
-                            for id in &tab_ids_to_cleanup {
-                                self.cleanup_tab_state(*id, Some(ui.ctx()));
-                            }
-                            if is_exit {
-                                // Clear recovery data since user explicitly chose not to save
-                                crate::config::clear_all_recovery_data();
-                                self.should_exit = true;
-                            }
+                            self.should_exit = true;
                         }
-
-                        // "Cancel" button - abort the action
-                        if ui.button(t!("dialog.confirm.cancel").to_string()).clicked() {
-                            self.state.cancel_pending_action();
-                        }
-                    });
-                });
+                    }
+                }
+                Some(UnsavedChoice::DontSave) => {
+                    self.state.handle_confirmed_action();
+                    for id in &tab_ids_to_cleanup {
+                        self.cleanup_tab_state(*id, Some(ctx));
+                    }
+                    if is_exit {
+                        // Clear recovery data since user explicitly chose not to save
+                        crate::config::clear_all_recovery_data();
+                        self.should_exit = true;
+                    }
+                }
+                Some(UnsavedChoice::Cancel) => self.state.cancel_pending_action(),
+                None => {}
+            }
         }
 
         // Error modal

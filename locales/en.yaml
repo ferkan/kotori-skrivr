@@ -94,6 +94,9 @@ dialog:
     title: "Unsaved Changes"
     save: "Save"
     dont_save: "Don't Save"
+    close_question: "Save changes to “%{name}” before closing?"
+    quit_question: "Save your changes before quitting?"
+    detail: "Your changes will be lost if you don't save them."
   code_execution_consent:
     title: "Allow running code from this document?"
     body_intro: "Running a fenced snippet starts a real subprocess on your computer using your user privileges. Kotori Skrivr does not sandbox runners or filter network access."
